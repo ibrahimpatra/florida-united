@@ -131,7 +131,7 @@ export async function runTool(name: string, a: any, user: AgentUser): Promise<To
       if (!o || o.userId !== user.id) return { data: { error: 'Order not found on your account.' } };
       return { data: order(o) };
     }
-    case 'admin_stats': return { data: await adminGetDashboardStats() };
+    case 'admin_stats': return { data: await (await import('../stats-server')).getDashboardStatsCached() };
     case 'admin_orders': {
       const r = await adminGetOrders({ status: a.status || undefined, search: a.search || undefined, pageSize: lim(a.limit, 10, 25) });
       return { data: { total: r.total, orders: r.items.map((o: any) => ({ orderNumber: o.orderNumber, status: o.status, total: o.total, customer: o.userName, paymentStatus: o.paymentStatus })) } };

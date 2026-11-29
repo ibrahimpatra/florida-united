@@ -19,13 +19,22 @@ import type { Order, DashboardStats } from '@/types';
 import { settleDueRevenue, revenueParts } from './revenue';
 import { returnWindowDays, deliveredAtOf } from './returns';
 
-import { AggregateField } from 'firebase-admin/firestore';
+import { AggregateField, FieldPath } from 'firebase-admin/firestore';
 import { kuwaitDay } from './revenue';
 const dayKeyBack = (n: number) => kuwaitDay(new Date(Date.now() - n * 864e5));
 const iso = (v: any) => (v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v);
 const ALL_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'return_approved', 'return_rejected', 'return_picked_up', 'returned', 'refunded', 'cancelled'];
 const IN_PROGRESS = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery'];
 const r3 = (n: number) => Math.round((n + Number.EPSILON) * 1000) / 1000;
+
+let lastSettleAt = 0;
+let statsMemo: { at: number; v: DashboardStats } | null = null;
+export const dropStatsMemo = () => { statsMemo = null; lastSettleAt = 0; };
+/** Dashboard numbers kept for 10 minutes per server (the Refresh button and a rebuild ask again). Reloading the page costs no reads. */
+export async function getDashboardStatsCached(fresh = false): Promise<DashboardStats> {
+  if (!fresh && statsMemo && Date.now() - statsMemo.at < 10 * 60_000) return statsMemo.v;
+  const v = await adminGetDashboardStats(); statsMemo = { at: Date.now(), v }; return v;
+}
 
 export async function adminGetDashboardStats(): Promise<DashboardStats> {
   const db = getAdminDb();
@@ -34,22 +43,29 @@ export async function adminGetDashboardStats(): Promise<DashboardStats> {
     try { return await fn(); } catch (e: any) { console.error(`[stats:${label}]`, e); warnings.push(`${label}: ${e?.message || 'failed'}`); return fallback; }
   };
 
-  // book any revenue whose return window has just ended (cheap: reads only orders still "held")
-  await safe('settle revenue', () => settleDueRevenue(), 0);
+  // book any revenue whose return window has just ended. The window is counted in days, so checking every 30 minutes per server is plenty
+  // (it reads every order still "held", which is the biggest single cost of this page).
+  if (Date.now() - lastSettleAt > 30 * 60_000) { lastSettleAt = Date.now(); await safe('settle revenue', () => settleDueRevenue(), 0); }
 
   // 62 days of recognised revenue + 30 days of placed orders
   const keys = Array.from({ length: 62 }, (_, i) => dayKeyBack(i));
+  const dayRange = async (col: string) => {
+    const lo = [...keys].sort()[0], hi = [...keys].sort().slice(-1)[0];
+    const snap = await db.collection(col).where(FieldPath.documentId(), '>=', lo).where(FieldPath.documentId(), '<=', hi).get();
+    return new Map(snap.docs.map((d: any) => [d.id, d.data()]));
+  };
   type Rev = { revenue: number; shipping: number; discount: number; orders: number; refunds: number; refundCount: number };
   const rec = await safe('revenue', async () => {
-    const snaps = await db.getAll(...keys.map(k => db.collection('revenueDaily').doc(k)));
+    // one range query on the document ids (the day keys): only days that EXIST are read and billed (62 single reads were billed even for empty days)
+    const snaps = await dayRange('revenueDaily');
     const m = new Map<string, Rev>();
-    snaps.forEach((s, i) => { const d: any = s.data() || {}; m.set(keys[i], { revenue: d.revenue || 0, shipping: d.shipping || 0, discount: d.discount || 0, orders: d.orders || 0, refunds: d.refunds || 0, refundCount: d.refundCount || 0 }); });
+    keys.forEach(k => { const d: any = snaps.get(k) || {}; m.set(k, { revenue: d.revenue || 0, shipping: d.shipping || 0, discount: d.discount || 0, orders: d.orders || 0, refunds: d.refunds || 0, refundCount: d.refundCount || 0 }); });
     return m;
   }, new Map<string, Rev>());
   const placedDaily = await safe('placed', async () => {
-    const snaps = await db.getAll(...keys.map(k => db.collection('statsDaily').doc(k)));
+    const snaps = await dayRange('statsDaily');
     const m = new Map<string, { revenue: number; orders: number }>();
-    snaps.forEach((s, i) => { const d: any = s.data() || {}; m.set(keys[i], { revenue: d.revenue || 0, orders: d.orders || 0 }); });
+    keys.forEach(k => { const d: any = snaps.get(k) || {}; m.set(k, { revenue: d.revenue || 0, orders: d.orders || 0 }); });
     return m;
   }, new Map<string, { revenue: number; orders: number }>());
 
@@ -94,14 +110,16 @@ export async function adminGetDashboardStats(): Promise<DashboardStats> {
   ]);
 
   const topProducts = await safe('top products', async () => {
-    const s = await db.collection('products').orderBy('recRevenue', 'desc').limit(8).get();
-    return s.docs.map(d => { const p: any = d.data(); return { id: d.id, name: p.name, units: p.recUnits || 0, revenue: p.recRevenue || 0, image: p.images?.[0] }; })
+    // from the shared in-memory product list: no database reads
+    const list = (await (await import('./firestore-admin')).getCachedProducts()) as any[];
+    return [...list].sort((a, b) => (b.recRevenue || 0) - (a.recRevenue || 0)).slice(0, 8)
+      .map(p => ({ id: p.id, name: p.name, units: p.recUnits || 0, revenue: p.recRevenue || 0, image: p.images?.[0] }))
       .filter(p => p.units > 0 || p.revenue > 0);
   }, [] as any[]);
 
   const deadStock = await safe('dead stock', async () => {
-    const s = await db.collection('products').where('totalSold', '==', 0).limit(60).get();
-    return s.docs.map(d => ({ id: d.id, ...(d.data() as any) })).filter(p => p.isActive !== false && (p.stock || 0) > 0)
+    const list = (await (await import('./firestore-admin')).getCachedProducts()) as any[];
+    return list.filter(p => p.totalSold === 0).filter(p => p.isActive !== false && (p.stock || 0) > 0)
       .slice(0, 12).map(p => ({ id: p.id, name: p.name, stock: p.stock, image: p.images?.[0], price: p.price }));
   }, [] as any[]);
 
@@ -252,5 +270,6 @@ export async function adminRebuildStats(): Promise<{ orders: number; products: n
   dayFix.forEach(([ref, day]) => ops.push(b => b.update(ref, { statsDay: day })));
   for (let i = 0; i < ops.length; i += 400) { const b = db.batch(); ops.slice(i, i + 400).forEach(f => f(b)); await b.commit(); }
 
+  dropStatsMemo();
   return { orders, products: pSnap.size, days: daily.size };
 }

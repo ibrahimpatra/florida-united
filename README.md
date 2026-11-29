@@ -344,6 +344,17 @@ A new look for every customer-facing page. No logic, server, database or env cha
 - **Product page (phone)**: bottom bar holds quantity (- 1 +) and add to cart; no in-page quantity on phones.
 - **Admin error tray** (`AdminErrorTray.tsx`): one line per error, eye opens, cross dismisses, never auto-hides; same method+route+message = x N badge; shows operation, page and last button pressed; Save to logs / Close / Copy details; max 3 lines then "+N more". Server 5xx are already auto-saved to Admin > Issues, Save adds the context row.
 
+### 9l. v28c reads reduction round (no env change, no new Firestore index)
+- **Catalogue**: the shared R2 copy now follows every change (it used to go stale, so each cold server re-read all products). The change log keeps 300 entries (was 40); bulk edits, import, category rename and brand rename announce only the products they touched; background jobs announce once per run, not once per product. Product pages and WhatsApp links find products in the shared list (no query per page view or per made-up address). Product cap raised to 6,000.
+- **Loyalty**: one pass reads the customer once plus only orders that hold points (flag `loyaltyOpen`; old orders are marked once per customer the first time they open loyalty). History loads only on the loyalty page. Checkout widgets share one request.
+- **Dashboard**: only existing days are read, top and dead-stock lists use the shared product list, numbers are kept 10 minutes, revenue settlement runs at most every 30 minutes per server. Use the new **Refresh** button for fresh numbers.
+- **Admin lists**: orders continue after the last order seen (no billing for skipped rows), counts and search windows remembered 1 minute; customers remembered 5 minutes. Their Refresh buttons ask again. Admin role checks are remembered 1 minute per server.
+- **Bell** list remembered 2 minutes on the server and 5 minutes in the browser (shared by tabs). Recommendations pairs 3 hours. Issues page reads at most 200 rows and purges old ones hourly. Jobs list 40 rows.
+- **Public endpoints** (login, register, forgot password, order tracking, popups, WhatsApp, newsletter, contact, issue reports, reviews) have a per-server rate limit (`src/lib/rate-limit.ts`); refused calls cost no reads. Per-server only: ALSO add Vercel Firewall rate-limit rules (Vercel > Project > Firewall) for `/api/auth/*`, `/api/orders/track`, `/api/popups/*`, `/api/whatsapp`, `/api/newsletter`, `/api/contact`.
+- **Email**: login, sign-up and password reset ignore capital letters; new accounts are saved in lower case. Reviews: rating 1-5 only, one review per customer per product.
+- **Read meter** is now central: servers add counts to `readMeter/<day>` once a minute; the page reads that one document (Today / Yesterday).
+- Removed unused browser-side Firestore files. If Firebase shows "quota exceeded", the free plan's 50,000 reads/day was hit: upgrade to Blaze and set a budget alert.
+
 ## 10. SEO
 
 Every public page has its own title, description and canonical link. English and Arabic versions (`/ar/...`) point to each other with `hreflang`. The sitemap lists both and only active products. Product pages carry price and stock data; the home page carries organisation and search-box data; product and category pages carry breadcrumbs. A default share image and app icons are included. Order tracking, cart, checkout and account pages are kept out of search results.

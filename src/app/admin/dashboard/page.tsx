@@ -28,9 +28,9 @@ export default function AdminDashboard() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [rebuilding, setRebuilding] = useState(false);
 
-  const load = () => {
+  const load = (fresh = false) => {
     setLoadError(null);
-    return fetch('/api/admin/stats', { cache: 'no-store' })
+    return fetch(fresh ? '/api/admin/stats?fresh=1' : '/api/admin/stats', { cache: 'no-store' })
       .then(async r => { const d = await r.json().catch(() => null); if (!r.ok) throw new Error(d?.error || `Failed (${r.status})`); setStats(d); })
       .catch(e => setLoadError(e.message || 'Could not load dashboard'))
       .finally(() => setLoading(false));
@@ -46,7 +46,7 @@ export default function AdminDashboard() {
       const d = await r.json().catch(() => null);
       if (!r.ok) throw new Error(d?.error || 'Rebuild failed');
       toast.success(`Analytics rebuilt from ${d.orders} orders`);
-      await load();
+      await load(true);
     } catch (e: any) { toast.error(e.message || 'Rebuild failed'); }
     setRebuilding(false);
   };
@@ -89,6 +89,10 @@ export default function AdminDashboard() {
           <h1 className="text-xl lg:text-2xl font-bold text-gray-900 font-display">Dashboard</h1>
           <p className="text-gray-500 text-sm mt-0.5">{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
         </div>
+        <button onClick={() => { load(true).then(() => toast.success('Dashboard refreshed')); }}
+          className="px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50">
+          Refresh
+        </button>
         <button onClick={rebuild} disabled={rebuilding}
           className="px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
           {rebuilding ? 'Rebuilding…' : 'Rebuild analytics'}

@@ -11,6 +11,7 @@ function applyWrite(cur: any, patch: any, merge: boolean) {
     else if (kk === 'ServerTimestampTransform') out[k] = new Date().toISOString();
     else if (kk === 'ArrayRemoveTransform') out[k] = (out[k] || []).filter((e: any) => !(v as any).elements.includes(e));
     else if (kk === 'ArrayUnionTransform') out[k] = [...(out[k] || []), ...(v as any).elements.filter((e: any) => !(out[k] || []).includes(e))];
+    else if (merge && v && typeof v === 'object' && !Array.isArray(v) && kk === 'Object') out[k] = applyWrite(out[k], v, true);   // nested maps merge field by field (increments inside them too)
     else out[k] = clone(v);
   }
   return out;
@@ -23,7 +24,7 @@ export class FakeDb {
   read(c: string, id: string) { return this.col(c).get(id); }
   collection(n: string) { return new FakeCol(this, n); }
   doc(path: string) { const [c, id] = path.split('/'); return new FakeRef(this, c, id); }
-  async getAll(...refs: FakeRef[]) { return refs.map(r => r.snap()); }
+  async getAll(...refs: FakeRef[]) { (this as any).readCount = ((this as any).readCount || 0) + refs.length; return refs.map(r => r.snap()); }
   batch() { const ops: (() => void)[] = []; const b: any = {
     delete: (r: FakeRef) => { ops.push(() => r._delete()); return b; }, update: (r: FakeRef, d: any) => { ops.push(() => r._update(d)); return b; }, set: (r: FakeRef, d: any, o?: any) => { ops.push(() => r._set(d, o)); return b; },
     commit: async () => ops.forEach(f => f()) }; return b; }
@@ -52,7 +53,7 @@ class FakeSnap { constructor(public ref: FakeRef, private d: any) {} get exists(
 class FakeRef {
   constructor(private db: FakeDb, public col: string, public id: string) {}
   snap() { return new FakeSnap(this, this.db.read(this.col, this.id)); }
-  async get() { return this.snap(); }
+  async get() { (this.db as any).readCount = ((this.db as any).readCount || 0) + 1; return this.snap(); }
   async set(d: any, o?: any) { this._set(d, o); }
   async update(d: any) { this._update(d); }
   async delete() { this._delete(); }
@@ -63,15 +64,26 @@ class FakeRef {
 }
 class FakeQuery {
   constructor(protected db: FakeDb, protected c: string, protected filters: [string, any, string][] = [], protected n = Infinity, protected ord: [string, 'asc' | 'desc'] | null = null) {}
-  where(f: string, op: string, v: any) { if (op !== '==' && op !== 'array-contains') throw new Error('fake: only == and array-contains'); return new FakeQuery(this.db, this.c, [...this.filters, [f, v, op]], this.n, this.ord); }
-  limit(n: number) { return new FakeQuery(this.db, this.c, this.filters, n, this.ord); }
-  orderBy(f: string, dir: 'asc' | 'desc' = 'asc') { return new FakeQuery(this.db, this.c, this.filters, this.n, [f, dir]); }
+  protected skip = 0; protected after: any = undefined;
+  private copy(o: Partial<{ filters: any; n: number; ord: any; skip: number; after: any }>) { const q = new FakeQuery(this.db, this.c, o.filters ?? this.filters, o.n ?? this.n, o.ord ?? this.ord); q.skip = o.skip ?? this.skip; q.after = 'after' in o ? o.after : this.after; return q; }
+  where(f: any, op: string, v: any) { if (!['==', 'array-contains', '>=', '<=', '<', '>'].includes(op)) throw new Error('fake: unsupported operator ' + op); return this.copy({ filters: [...this.filters, [typeof f === 'string' ? f : String(f), v, op]] }); }
+  limit(n: number) { return this.copy({ n }); }
+  offset(n: number) { return this.copy({ skip: n }); }
+  startAfter(v: any) { return this.copy({ after: v }); }
+  orderBy(f: string, dir: 'asc' | 'desc' = 'asc') { return this.copy({ ord: [f, dir] }); }
   count() { return { get: async () => { const n = (await this.get()).size; return { data: () => ({ count: n }) }; } }; }
   select(..._f: string[]) { return this; }
   async get() {
-    let rows = [...(this.db as any).col(this.c).entries()].filter(([, d]) => this.filters.every(([f, v, op]) => op === 'array-contains' ? Array.isArray(d[f]) && d[f].includes(v) : d[f] === v));
+    const val = (id: string, d: any, f: string) => (f === '__name__' || f.endsWith('__name__') ? id : d[f]);
+    const norm = (x: any) => (x && typeof x.toDate === 'function' ? x.toDate().toISOString() : x);
+    let rows = [...(this.db as any).col(this.c).entries()].filter(([id, d]) => this.filters.every(([f, v, op]) => {
+      const x = norm(val(id, d, f));
+      return op === 'array-contains' ? Array.isArray(d[f]) && d[f].includes(v) : op === '==' ? x === v : x === undefined ? false : op === '>=' ? x >= v : op === '<=' ? x <= v : op === '<' ? x < v : x > v;
+    }));
     if (this.ord) { const [f, dir] = this.ord; rows = rows.sort((a, b) => (a[1][f] > b[1][f] ? 1 : a[1][f] < b[1][f] ? -1 : 0) * (dir === 'desc' ? -1 : 1)); }
-    const docs = rows.slice(0, this.n)
+    if (this.after !== undefined && this.ord) { const [f, dir] = this.ord; const a = norm(this.after); rows = rows.filter(([, d]) => (dir === 'desc' ? norm(d[f]) < a : norm(d[f]) > a)); }
+    ((this as any).reads ??= []); (this.db as any).readCount = ((this.db as any).readCount || 0) + Math.min(rows.length - this.skip < 0 ? 0 : rows.length, this.skip + this.n);
+    const docs = rows.slice(this.skip, this.skip + this.n)
       .map(([id]) => new FakeSnap(new FakeRef(this.db, this.c, id), this.db.read(this.c, id)));
     return { docs, empty: docs.length === 0, size: docs.length };
   }

@@ -23,11 +23,11 @@ export default function AdminCustomersPage() {
     toast.success(d.note || 'Role changed'); load(page, q);
   }
 
-  const load = useCallback(async (p: number, term = '') => {
+  const load = useCallback(async (p: number, term = '', fresh = false) => {
     setLoading(true);
     setError('');
     try {
-      const res  = await fetch(`/api/admin/users?page=${p}${term ? `&search=${encodeURIComponent(term)}` : ''}`, { cache: 'no-store' });
+      const res  = await fetch(`/api/admin/users?page=${p}${term ? `&search=${encodeURIComponent(term)}` : ''}${fresh ? '&fresh=1' : ''}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`${res.status}`);
       const data = await res.json();
       setCustomers(data.items || []);
@@ -53,7 +53,7 @@ export default function AdminCustomersPage() {
           <h1 className="text-2xl font-bold text-gray-900 font-display">Customers</h1>
           <p className="text-gray-500 text-sm">{total} registered customers</p>
         </div>
-        <button onClick={() => load(page)} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors">
+        <button onClick={() => load(page, q, true)} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 transition-colors">
           <RefreshCw className="w-4 h-4"/>Refresh
         </button>
       </div>

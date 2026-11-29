@@ -13,7 +13,7 @@ async function __GET(req: NextRequest) {
     const page = parseInt(sp.get('page') || '1');
     const search = sp.get('search') || undefined;
     const role   = sp.get('role')   || undefined;
-    return NextResponse.json(await adminGetAllUsers({ page, search, role }));
+    return NextResponse.json(await adminGetAllUsers({ page, search, role, fresh: sp.get('fresh') === '1' }));
   } catch (err) {
     console.error('[GET /api/admin/users]', err);
     return NextResponse.json({ error: 'Failed to load users' }, { status: 500 });
@@ -41,7 +41,7 @@ async function __PATCH(req: NextRequest) {
     if (!others.length) return NextResponse.json({ error: 'There must be at least one super admin.' }, { status: 400 });
   }
   await ref.update({ role, updatedAt: new Date().toISOString() });
-  __resetRolesCache();
+  __resetRolesCache(); (await import('@/lib/firestore-admin')).dropUsersMemo();
   return NextResponse.json({ success: true, note: 'The person must sign out and in again for the new role to apply.' });
 }
 export const PATCH = withLog('PATCH', '/api/admin/users', __PATCH);

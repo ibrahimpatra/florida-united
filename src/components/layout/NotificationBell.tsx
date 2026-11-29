@@ -38,12 +38,12 @@ export function NotificationBell({ scope = 'me', className = '' }: { scope?: 'me
       const r = await fetch(`/api/notifications?scope=${scope}`, { cache: 'no-store' });
       if (!r.ok) return;
       const d: Data = await r.json(); setData(d);
-      try { sessionStorage.setItem(KEY, JSON.stringify({ at: at.current, d })); } catch { /* optional */ }
+      try { localStorage.setItem(KEY, JSON.stringify({ at: at.current, d })); } catch { /* optional */ }
     } catch { /* offline: keep what is shown */ }
   }, [scope, KEY]);
 
   useEffect(() => {
-    try { const c = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (c?.d) { setData(c.d); at.current = c.at || 0; } } catch { /* optional */ }
+    try { const c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c?.d) { setData(c.d); at.current = c.at || 0; } } catch { /* optional */ }
     load();
     const vis = () => { if (!document.hidden) load(); };
     document.addEventListener('visibilitychange', vis);
@@ -60,7 +60,7 @@ export function NotificationBell({ scope = 'me', className = '' }: { scope?: 'me
 
   const markRead = useCallback(() => {
     const now = new Date().toISOString();
-    setData(d => { if (!d || !d.unread) return d; const n = { ...d, readAt: now, unread: 0 }; try { sessionStorage.setItem(KEY, JSON.stringify({ at: at.current, d: n })); } catch { /* optional */ } return n; });
+    setData(d => { if (!d || !d.unread) return d; const n = { ...d, readAt: now, unread: 0 }; try { localStorage.setItem(KEY, JSON.stringify({ at: at.current, d: n })); } catch { /* optional */ } return n; });
     fetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'read', scope }) }).catch(() => {});
   }, [scope, KEY]);
 

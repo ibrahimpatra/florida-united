@@ -29,11 +29,11 @@ function pick(data: any): Record<string, any> {
   return o;
 }
 
-// brands change rarely: kept in memory for 2 minutes per server and dropped at once by any brand change made on that server
+// brands change rarely: kept in memory for 10 minutes per server and dropped at once by any brand change made on that server
 let brandMemo: { at: number; list: Brand[]; db: unknown } | null = null;
 export const dropBrandMemo = () => { brandMemo = null; };
 export async function getBrands(activeOnly = true, fresh = false): Promise<Brand[]> {
-  if (fresh || !brandMemo || brandMemo.db !== getAdminDb() || Date.now() - brandMemo.at > 120_000) {
+  if (fresh || !brandMemo || brandMemo.db !== getAdminDb() || Date.now() - brandMemo.at > 10 * 60_000) {
     const snap = await getAdminDb().collection(COL).get();
     brandMemo = { at: Date.now(), db: getAdminDb(), list: snap.docs.map(d => shape(d.id, d.data())) };
   }
@@ -81,7 +81,8 @@ export async function updateBrand(id: string, data: any): Promise<void> {
     for (let i = 0; i < ps.docs.length; i += 400) {
       const b = db.batch(); ps.docs.slice(i, i + 400).forEach(d => b.update(d.ref, { brand: clean.name })); await b.commit();
     }
-    const { invalidateProductCache } = await import('./firestore-admin'); invalidateProductCache(true);
+    // tell EVERY server which products changed (the old call was local-only, so other servers kept the old brand name for hours)
+    const { invalidateProductCache } = await import('./firestore-admin'); invalidateProductCache(false, { ids: ps.docs.map(d => d.id) });
   }
 }
 

@@ -42,6 +42,8 @@ export default function AdminOrdersPage() {
   }, []);
   useEffect(() => { if (ready) try { sessionStorage.setItem('admin-orders-view', JSON.stringify({ status, search, page })); } catch { /* optional */ } }, [ready, status, search, page]);
 
+  const forceFresh = useRef(false);
+  const cursors = useRef<{ key: string; after: Record<number, string> }>({ key: '', after: {} });
   const fetchOrders = useCallback(async () => {
     if (!ready) return;
     setLoading(true);
@@ -49,11 +51,18 @@ export default function AdminOrdersPage() {
       const params = new URLSearchParams({ page: String(page), scope: 'all' });
       if (status !== 'all') params.set('status', status);
       if (q) params.set('q', q);
+      if (forceFresh.current) { params.set('fresh', '1'); forceFresh.current = false; }   // the Refresh button skips the one-minute server memory
+      const viewKey = `${status}|${q}`;
+      if (cursors.current.key !== viewKey) cursors.current = { key: viewKey, after: {} };
+      const after = cursors.current.after[page];
+      if (after && page > 1) params.set('after', after);   // continue after the last order we saw: Firestore does not bill skipped orders
       const res = await fetch(`/api/orders?${params}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Failed to load orders (${res.status})`);
       setOrders(data.items || []);
       setTotal(data.total || 0);
+      const last = (data.items || []).slice(-1)[0];
+      if (last?.createdAt && !q) cursors.current.after[page + 1] = last.createdAt;
     } catch (e: any) { toast.error(e.message || 'Failed to load orders'); }
     setLoading(false);
   }, [status, page, q, ready]);
@@ -88,7 +97,7 @@ export default function AdminOrdersPage() {
           <h1 className="text-2xl font-bold text-gray-900 font-display">Orders</h1>
           <p className="text-gray-500 text-sm mt-0.5">{total} total orders</p>
         </div>
-        <button onClick={fetchOrders} className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
+        <button onClick={() => { forceFresh.current = true; cursors.current = { key: '', after: {} }; fetchOrders(); }} className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
           <RefreshCw className="w-4 h-4" /> Refresh
         </button>
       </div>

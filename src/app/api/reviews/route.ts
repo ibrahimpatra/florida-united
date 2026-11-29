@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { adminGetProductReviews, adminAddReview } from '@/lib/firestore-admin';
+import { limited } from '@/lib/rate-limit';
 
 async function __GET(req: NextRequest) {
   const productId = new URL(req.url).searchParams.get('productId');
@@ -14,10 +15,14 @@ async function __GET(req: NextRequest) {
 
 async function __POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (limited(`review:${session.user.id}`, 10, 10 * 60_000)) return NextResponse.json({ error: 'Too many reviews. Please wait a few minutes.' }, { status: 429 });
   try {
     const data = await req.json();
-    const id = await adminAddReview({ ...data, userId: session.user.id, userName: session.user.name!, isApproved: true, createdAt: new Date().toISOString() });
+    const rating = Math.round(Number(data?.rating));
+    if (!data?.productId || !(rating >= 1 && rating <= 5)) return NextResponse.json({ error: 'Choose a rating from 1 to 5.' }, { status: 400 });
+    // only known fields are kept; a customer cannot set approval, ids or dates
+    const id = await adminAddReview({ productId: String(data.productId), rating, title: String(data.title || '').slice(0, 120), comment: String(data.comment || '').slice(0, 2000), userId: session.user.id, userName: session.user.name || 'Customer', isApproved: true } as any);
     return NextResponse.json({ success: true, id });
   } catch (e) { return NextResponse.json({ error: 'Failed' }, { status: 500 }); }
 }

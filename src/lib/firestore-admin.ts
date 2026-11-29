@@ -12,7 +12,7 @@ import { reportIssue } from './issues';
  */
 import { getAdminDb } from './firebase-admin';
 import { queueFill } from './bg';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { matchScore, computeCoupon, suggestQuery, normSearch } from './pricing';
 import type {
   Product, Category, Order, User, Review, Coupon,
@@ -132,7 +132,7 @@ export async function adminUpdateCategory(id: string, data: Partial<Category>): 
       targets.slice(i, i + 400).forEach(([ref, patch]) => batch.update(ref, patch));
       await batch.commit();
     }
-    invalidateProductCache();                         // product names changed too: everything is re-read once
+    invalidateProductCache(false, { ids: prods.docs.map(d => d.id), cats: true });   // only the renamed products are re-read, by every server
     return;
   }
   invalidateProductCache(false, { cats: true });
@@ -162,7 +162,7 @@ export class ProductError extends Error {
 // memory. A 60s cache keeps reads cheap for the storefront; admin requests bypass it.
 // Ceiling: PRODUCT_CAP docs. Beyond that, move search/filter to Algolia/Typesense —
 // everything goes through this one function so the swap is local.
-const PRODUCT_CAP = 3000;
+const PRODUCT_CAP = 6000;   // routes ask for up to 5,000 per page: the cap must not be lower or products silently vanish
 // The change log (catalog-sync.ts) keeps the list current, so it is NOT thrown away on a short timer (that used to re-read every product every 10 minutes).
 // The long limit is only a safety net for edits made directly in the Firebase console, which bypass the log; the Refresh button covers those at once.
 const PRODUCT_CACHE_MS = 3 * 60 * 60_000;
@@ -267,8 +267,8 @@ async function readR2Snapshot(): Promise<{ v: number; items: Product[] } | null>
   } catch { return null; }   // missing (first run) or unreachable: the caller reads the database
 }
 
-async function writeR2Snapshot(r: { v: number; items: Product[] }) {
-  if (Date.now() - lastSnapWrite < 120_000) return;   // at most one upload every 2 minutes per server
+async function writeR2Snapshot(r: { v: number; items: Product[] }, force = false) {
+  if (!force && Date.now() - lastSnapWrite < 60_000) return;   // at most one upload a minute per server (a full database read always saves)
   lastSnapWrite = Date.now();
   try {
     const { PutObjectCommand } = await import('@aws-sdk/client-s3');
@@ -279,11 +279,24 @@ async function writeR2Snapshot(r: { v: number; items: Product[] }) {
 }
 
 /** Saves a fresh full read so the next cold server can start from it. */
-async function saveSharedSnapshot(r: { v: number; items: Product[] }) {
+async function saveSharedSnapshot(r: { v: number; items: Product[] }, force = false) {
   if (snapshotOverride) return;
   const { r2Enabled } = await import('./r2');
-  if (r2Enabled()) await writeR2Snapshot(r); else await dropSharedSnapshot();
+  if (r2Enabled()) await writeR2Snapshot(r, force); else await dropSharedSnapshot();
 }
+
+/**
+ * Saves the CURRENT list (after the change log was applied) as the shared copy. Before, the copy was only saved after a full database read,
+ * so it fell behind the 40-entry log within hours and every cold server then re-read all products. Now it follows the changes.
+ */
+export async function publishSnapshot(): Promise<void> {
+  if (snapshotOverride) return;
+  await syncCatalog();
+  if (productCache && syncedVer) await saveSharedSnapshot({ v: syncedVer, items: productCache.items });
+}
+
+/** The shared in-memory product list (every product, active or not). Read-only: callers must not modify it. */
+export async function getCachedProducts(): Promise<Product[]> { return loadAllProducts(false); }
 
 async function sharedSnapshot(): Promise<{ v: number; items: Product[] } | null> {
   if (snapshotOverride) return snapshotOverride();
@@ -316,12 +329,15 @@ async function loadAllProducts(fresh: boolean): Promise<Product[]> {
     if (snap?.items.length) {
       productCache = { at: Date.now(), items: snap.items }; pendingIds.clear(); syncedVer = snap.v; versionCheckedAt = 0;
       await syncCatalog();
-      if (productCache) return productCache.items;   // (null = the log said "reload everything": fall through to the database)
+      if (productCache) {
+        if (syncedVer !== snap.v) void saveSharedSnapshot({ v: syncedVer, items: productCache.items });   // we caught up through the log: save that so the next cold server starts closer
+        return productCache.items;
+      }   // (null = the log said "reload everything": fall through to the database)
     }
   }
   const r = await readAllFromDb();
   productCache = { at: Date.now(), items: r.items }; pendingIds.clear(); syncedVer = r.v || syncedVer; versionCheckedAt = Date.now();
-  void saveSharedSnapshot(r);   // the shared copy was missing, too old or is being replaced: save this fresh read for the next cold server
+  void saveSharedSnapshot(r, true);   // the shared copy was missing, too old or is being replaced: save this fresh read for the next cold server
   return r.items;
 }
 
@@ -465,11 +481,24 @@ export async function adminGetProductById(id: string): Promise<Product | null> {
   return toData<Product>(await getAdminDb().collection('products').doc(id).get());
 }
 
-export async function adminGetProductBySlug(slug: string): Promise<Product | null> {
-  const snap = await getAdminDb().collection('products').where('slug', '==', slug).limit(1).get();
-  if (snap.empty) return null;
-  return toData<Product>(snap.docs[0]);
+/**
+ * Finds a product in the shared in-memory list. A miss may only mean "created in the last minute on another server", so a miss first
+ * forces one marker check (at most every 10 s per server) and looks again. Never reads the products collection: bots asking for
+ * made-up addresses used to cost a database query each.
+ */
+let lastMissSync = 0;
+async function findCached(match: (p: Product) => boolean): Promise<Product | null> {
+  let hit = (await loadAllProducts(false)).find(match);
+  if (!hit && Date.now() - lastMissSync > 10_000) {
+    lastMissSync = Date.now(); versionCheckedAt = 0;
+    await syncCatalog();
+    hit = (productCache?.items || []).find(match);
+  }
+  return hit || null;
 }
+export async function adminGetProductBySlug(slug: string): Promise<Product | null> { return findCached(p => p.slug === slug); }
+/** Display-only lookup by id (share links, public lookups). Edit screens keep using adminGetProductById, which reads the document itself. */
+export async function getProductByIdCached(id: string): Promise<Product | null> { return findCached(p => p.id === id); }
 
 async function resolveCategory(categoryId?: string) {
   if (!categoryId) return { categoryName: '', categoryNameAr: '', categoryPath: [] as string[] };
@@ -683,11 +712,16 @@ export async function adminBulkProducts(ids: string[], a: BulkAction): Promise<{
 }
 
 // ── ORDERS ───────────────────────────────────────────────────
+// Counts and search windows are remembered for a minute per server: paging and typing in the search box must not re-read the same orders.
+const orderCountMemo = new Map<string, { at: number; n: number }>();
+const orderWindowMemo = new Map<string, { at: number; items: Order[] }>();
+export const dropOrderMemo = () => { orderCountMemo.clear(); orderWindowMemo.clear(); };
+
 export async function adminGetOrders(filters: {
-  status?: string; page?: number; pageSize?: number; search?: string;
+  status?: string; page?: number; pageSize?: number; search?: string; after?: string;
 } = {}): Promise<PaginatedResponse<Order>> {
   const db = getAdminDb();
-  const { status, page = 1, pageSize = 20, search } = filters;
+  const { status, page = 1, pageSize = 20, search, after } = filters;
   const offset = (page - 1) * pageSize;
   const done = (items: Order[], total: number) =>
     ({ items, total, page, pageSize, hasMore: offset + pageSize < total });
@@ -704,21 +738,33 @@ export async function adminGetOrders(filters: {
     try {
       let q = db.collection('orders') as FirebaseFirestore.Query;
       if (filtered) q = q.where('status', '==', status!);
-      const [snap, cnt] = await Promise.all([
-        q.orderBy('createdAt', 'desc').offset(offset).limit(pageSize).get(),
-        q.count().get(),
-      ]);
-      return done(toList<Order>(snap), cnt.data().count);
+      const key = `n:${filtered ? status : 'all'}`; const hit = orderCountMemo.get(key);
+      const count = async () => {
+        if (hit && Date.now() - hit.at < 60_000) return hit.n;
+        const n = (await q.count().get()).data().count; orderCountMemo.set(key, { at: Date.now(), n }); return n;
+      };
+      // "after" = createdAt of the last order of the previous page: the database jumps straight there. offset() would bill every skipped order.
+      const cursor = after && !isNaN(new Date(after).getTime()) ? new Date(after) : null;
+      const ordered = q.orderBy('createdAt', 'desc');
+      const pageQ = cursor && page > 1 ? ordered.startAfter(Timestamp.fromDate(cursor)).limit(pageSize) : ordered.offset(offset).limit(pageSize);
+      const [snap, total] = await Promise.all([pageQ.get(), count()]);
+      return done(toList<Order>(snap), total);
     } catch (e: any) {
       if (e?.code !== 9 /* FAILED_PRECONDITION: index missing */) throw e;
       console.warn('[orders] composite index missing — falling back to in-memory sort. Create index status ASC + createdAt DESC.');
     }
   }
-  // Fallback / search: bounded in-memory pass over the latest 500 orders.
-  let q = db.collection('orders') as FirebaseFirestore.Query;
-  if (filtered) q = q.where('status', '==', status!);
-  let items = toList<Order>(await q.limit(500).get())
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  // Fallback / search: bounded in-memory pass over the latest 500 orders, read once a minute (not once per keystroke or page).
+  const wKey = filtered ? String(status) : 'all'; const w = orderWindowMemo.get(wKey);
+  let all: Order[];
+  if (w && Date.now() - w.at < 60_000) all = w.items;
+  else {
+    let q = db.collection('orders') as FirebaseFirestore.Query;
+    if (filtered) q = q.where('status', '==', status!);
+    all = toList<Order>(await q.limit(500).get()).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    orderWindowMemo.set(wKey, { at: Date.now(), items: all });
+  }
+  let items = all;
   if (search) {
     const s = search.toLowerCase();
     items = items.filter(o => o.orderNumber?.toLowerCase().includes(s) || o.userEmail?.toLowerCase().includes(s) || o.userName?.toLowerCase().includes(s));
@@ -731,6 +777,7 @@ export async function adminGetOrderById(id: string): Promise<Order | null> {
 }
 
 export async function adminUpdateOrderStatus(id: string, status: string, note?: string): Promise<void> {
+  dropOrderMemo();
   const db = getAdminDb();
   const patch: Record<string, any> = {
     status,
@@ -761,22 +808,30 @@ export async function adminUpdateOrderTracking(id: string, trackingNumber: strin
 }
 
 // ── USERS / ADDRESSES ────────────────────────────────────────
+// The customer list is read once per 5 minutes per server (up to 3,000 documents), not on every page change or keystroke. Refresh asks again.
+let usersMemo: { at: number; items: User[] } | null = null;
+export const dropUsersMemo = () => { usersMemo = null; };
 export async function adminGetUsers(filters: {
-  search?: string; role?: string; page?: number; pageSize?: number;
+  search?: string; role?: string; page?: number; pageSize?: number; fresh?: boolean;
 } = {}): Promise<PaginatedResponse<User>> {
   const db = getAdminDb();
   const { role, search, page = 1, pageSize = 20 } = filters;
 
   // Unconstrained read, filtered/sorted in memory: orderBy('createdAt') would drop users without that
   // field and role+orderBy needs a composite index. Capped for safety.
-  const snap = await db.collection('users').limit(3000).get();
-  const ser = (v: any) => (v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v);
-  let items = snap.docs.map(d => {
-    const u: any = d.data();
-    // never send credentials/secrets to the browser
-    const { password, passwordHash, resetToken, resetTokenExpiry, verificationToken, ...safe } = u;
-    return { id: d.id, ...safe, createdAt: ser(u.createdAt), updatedAt: ser(u.updatedAt) } as unknown as User;
-  });
+  let items: User[];
+  if (!filters.fresh && usersMemo && Date.now() - usersMemo.at < 5 * 60_000) items = usersMemo.items;
+  else {
+    const snap = await db.collection('users').limit(3000).get();
+    const ser = (v: any) => (v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v);
+    items = snap.docs.map(d => {
+      const u: any = d.data();
+      // never send credentials/secrets to the browser
+      const { password, passwordHash, resetToken, resetTokenExpiry, verificationToken, ...safe } = u;
+      return { id: d.id, ...safe, createdAt: ser(u.createdAt), updatedAt: ser(u.updatedAt) } as unknown as User;
+    });
+    usersMemo = { at: Date.now(), items };
+  }
   if (role) items = items.filter(u => (u as any).role === role);
 
   if (search) {
@@ -1030,6 +1085,7 @@ export async function adminUpdateOrder(id: string, data: Partial<Order>): Promis
 }
 
 export async function adminUpdateUser(id: string, data: Partial<User>): Promise<void> {
+  usersMemo = null;
   await getAdminDb().collection('users').doc(id).update({ ...data, updatedAt: FieldValue.serverTimestamp() });
 }
 
@@ -1148,7 +1204,9 @@ export async function adminGetProductReviews(productId: string): Promise<Review[
 
 export async function adminAddReview(data: Omit<Review, 'id' | 'createdAt'>): Promise<string> {
   const db  = getAdminDb();
-  const ref = await db.collection('reviews').add({ ...data, createdAt: FieldValue.serverTimestamp() });
+  // one review per customer per product: a second one replaces the first (also stops the same person inflating the average)
+  const ref = (data as any).userId ? db.collection('reviews').doc(`${data.productId}_${(data as any).userId}`) : db.collection('reviews').doc();
+  await ref.set({ ...data, createdAt: FieldValue.serverTimestamp() });
   // Update product avg rating
   const allReviews = await db.collection('reviews').where('productId', '==', data.productId).get();
   const ratings    = allReviews.docs.map(d => (d.data().rating as number) || 0);
@@ -1157,6 +1215,7 @@ export async function adminAddReview(data: Omit<Review, 'id' | 'createdAt'>): Pr
     avgRating: Math.round(avg * 10) / 10,
     totalReviews: ratings.length,
   });
+  invalidateProductCache(false, { ids: [data.productId] });   // the shop list shows the new average
   return ref.id;
 }
 

@@ -48,7 +48,7 @@ export async function awardForDelivered(orderId: string): Promise<number> {
     const goods = round3(Number(o.subtotal || 0) - Number(o.discount || 0) - Number(o.loyaltyDiscount || 0));
     const pts = earnPoints(s, goods, Number(u.totalSpent) || 0);
     const from = deliveredAtOf(o) || new Date();
-    tx.update(oRef, { loyaltyPending: pts, loyaltyReleaseAt: new Date(from.getTime() + days * 86400000).toISOString() });
+    tx.update(oRef, { loyaltyPending: pts, loyaltyOpen: pts > 0, loyaltyReleaseAt: new Date(from.getTime() + days * 86400000).toISOString() });
     return pts;
   });
 }
@@ -62,6 +62,67 @@ export async function joinLoyalty(userId: string) {
 }
 
 /**
+ * The customer's orders that still hold pending points. Only those are read (an indexed flag `loyaltyOpen`), never the whole order history.
+ * Orders from before the flag existed are marked ONCE per customer, the first time their loyalty page is opened (users/{id}.loyaltyOpenMig).
+ */
+async function openOrders(db: any, userId: string, u: any): Promise<any[]> {
+  if (!u?.loyaltyOpenMig) {
+    const all = await db.collection('orders').where('userId', '==', userId).get();
+    const open: any[] = []; const b = db.batch();
+    for (const d of all.docs) {
+      const o: any = d.data();
+      if (Number(o.loyaltyPending) > 0 && o.loyaltyEarned === undefined) { open.push(d); if (o.loyaltyOpen !== true) b.update(d.ref, { loyaltyOpen: true }); }
+    }
+    b.set(db.collection('users').doc(userId), { loyaltyOpenMig: true }, { merge: true });
+    await b.commit();
+    return open;
+  }
+  return (await db.collection('orders').where('userId', '==', userId).where('loyaltyOpen', '==', true).get()).docs;
+}
+
+/** Credits one order's pending points if its return window has ended and nothing holds it. Returns the points credited. */
+async function releaseOne(db: any, d: any, userId: string, now: number): Promise<number> {
+  const o: any = d.data();
+  if (!(Number(o.loyaltyPending) > 0) || o.loyaltyEarned !== undefined) return 0;
+  if (!['delivered', 'return_rejected'].includes(o.status)) return 0;          // a return in progress (or refund/cancel) holds the points
+  if (!o.loyaltyReleaseAt || new Date(o.loyaltyReleaseAt).getTime() > now) return 0;
+  return db.runTransaction(async (tx: any) => {
+    const oRef = d.ref; const cur: any = (await tx.get(oRef)).data();
+    if (!cur || cur.loyaltyEarned !== undefined || !(Number(cur.loyaltyPending) > 0) || !['delivered', 'return_rejected'].includes(cur.status)) return 0;
+    const pts = Number(cur.loyaltyPending);
+    tx.update(oRef, { loyaltyEarned: pts, loyaltyPending: 0, loyaltyOpen: false });
+    tx.set(db.collection('users').doc(userId), { loyaltyPoints: FieldValue.increment(pts) }, { merge: true });
+    tx.set(db.collection('loyaltyLedger').doc(`${d.id}_earn`), { userId, orderId: d.id, orderNumber: cur.orderNumber || '', type: 'earn', points: pts, note: `Order ${cur.orderNumber || ''}: return period ended`, createdAt: new Date().toISOString() });
+    return pts;
+  });
+}
+
+const PENDING_STATES = ['delivered', 'return_requested', 'return_approved', 'return_picked_up', 'return_rejected'];
+const pendingRows = (docs: { id: string; o: any }[]) => {
+  const rows = docs.filter(({ o }) => Number(o.loyaltyPending) > 0 && o.loyaltyEarned === undefined && PENDING_STATES.includes(o.status))
+    .map(({ id, o }) => ({ orderId: id, orderNumber: o.orderNumber || '', points: Number(o.loyaltyPending), releaseAt: o.loyaltyReleaseAt || null, onHold: String(o.status).startsWith('return_') && o.status !== 'return_rejected' }));
+  return { total: rows.reduce((a, r) => a + r.points, 0), rows };
+};
+
+/**
+ * Everything the loyalty page needs in ONE pass: the customer document once, the few orders that hold points (released when due) and the balance.
+ * Replaces three user reads and two full scans of the customer's orders per view.
+ */
+export async function loyaltyView(userId: string, now = Date.now()) {
+  const db = getAdminDb();
+  const u: any = (await db.collection('users').doc(userId).get()).data() || {};
+  const lifetimeSpent = Number(u.totalSpent) || 0;
+  if (!isMember(u)) return { joined: false, points: 0, lifetimeSpent, pending: { total: 0, rows: [] as any[] } };
+  const docs = await openOrders(db, userId, u);
+  let added = 0; const keep: { id: string; o: any }[] = [];
+  for (const d of docs) {
+    const got = await releaseOne(db, d, userId, now);
+    if (got > 0) added += got; else keep.push({ id: d.id, o: d.data() });
+  }
+  return { joined: true, points: Math.max(0, Math.floor(Number(u.loyaltyPoints) || 0)) + added, lifetimeSpent, pending: pendingRows(keep) };
+}
+
+/**
  * Moves pending points to the balance for orders whose return window has ended and that have no return/refund in progress.
  * Only members receive points; a non-member's pending points wait until they join. Runs when the customer opens the loyalty page or checkout.
  */
@@ -69,33 +130,16 @@ export async function releaseDue(userId: string, now = Date.now()): Promise<numb
   const db = getAdminDb();
   const u: any = (await db.collection('users').doc(userId).get()).data();
   if (!isMember(u)) return 0;
-  const snap = await db.collection('orders').where('userId', '==', userId).get();
   let total = 0;
-  for (const d of snap.docs) {
-    const o: any = d.data();
-    if (!(Number(o.loyaltyPending) > 0) || o.loyaltyEarned !== undefined) continue;
-    if (!['delivered', 'return_rejected'].includes(o.status)) continue;          // a return in progress (or refund/cancel) holds the points
-    if (!o.loyaltyReleaseAt || new Date(o.loyaltyReleaseAt).getTime() > now) continue;
-    total += await db.runTransaction(async tx => {
-      const oRef = d.ref; const cur: any = (await tx.get(oRef)).data();
-      if (!cur || cur.loyaltyEarned !== undefined || !(Number(cur.loyaltyPending) > 0) || !['delivered', 'return_rejected'].includes(cur.status)) return 0;
-      const pts = Number(cur.loyaltyPending);
-      tx.update(oRef, { loyaltyEarned: pts, loyaltyPending: 0 });
-      tx.set(db.collection('users').doc(userId), { loyaltyPoints: FieldValue.increment(pts) }, { merge: true });
-      tx.set(db.collection('loyaltyLedger').doc(`${d.id}_earn`), { userId, orderId: d.id, orderNumber: cur.orderNumber || '', type: 'earn', points: pts, note: `Order ${cur.orderNumber || ''}: return period ended`, createdAt: new Date().toISOString() });
-      return pts;
-    });
-  }
+  for (const d of await openOrders(db, userId, u)) total += await releaseOne(db, d, userId, now);
   return total;
 }
 
 /** Points still waiting for their return window to end. */
 export async function pendingFor(userId: string) {
-  const snap = await getAdminDb().collection('orders').where('userId', '==', userId).get();
-  const rows = snap.docs.map((d: any) => ({ id: d.id, ...d.data() } as any))
-    .filter(o => Number(o.loyaltyPending) > 0 && o.loyaltyEarned === undefined && ['delivered', 'return_requested', 'return_approved', 'return_picked_up', 'return_rejected'].includes(o.status))
-    .map(o => ({ orderId: o.id, orderNumber: o.orderNumber || '', points: Number(o.loyaltyPending), releaseAt: o.loyaltyReleaseAt || null, onHold: o.status.startsWith('return_') && o.status !== 'return_rejected' }));
-  return { total: rows.reduce((a, r) => a + r.points, 0), rows };
+  const db = getAdminDb();
+  const u: any = (await db.collection('users').doc(userId).get()).data() || {};
+  return pendingRows((await openOrders(db, userId, u)).map((d: any) => ({ id: d.id, o: d.data() })));
 }
 
 /** A refunded return takes back the points earned on the refunded share of the order. */
@@ -103,7 +147,7 @@ export async function reverseForRefund(orderId: string, refundAmount: number): P
   const db = getAdminDb();
   return db.runTransaction(async tx => {
     const oRef = db.collection('orders').doc(orderId); const o: any = (await tx.get(oRef)).data();
-    if (o && Number(o.loyaltyPending) > 0 && o.loyaltyEarned === undefined) { tx.update(oRef, { loyaltyPending: 0, loyaltyVoided: true }); return 0; }   // never credited: just cancel the held points
+    if (o && Number(o.loyaltyPending) > 0 && o.loyaltyEarned === undefined) { tx.update(oRef, { loyaltyPending: 0, loyaltyOpen: false, loyaltyVoided: true }); return 0; }   // never credited: just cancel the held points
     if (!o || !(Number(o.loyaltyEarned) > 0)) return 0;
     const already = Number(o.loyaltyReversed) || 0;
     const share = Math.min(1, Math.max(0, refundAmount) / Math.max(0.001, Number(o.total) || 1));
@@ -135,6 +179,7 @@ export async function adjustPoints(userId: string, delta: number, note: string, 
 }
 
 export async function history(userId: string, limit = 30) {
-  const snap = await getAdminDb().collection('loyaltyLedger').where('userId', '==', userId).get();
+  // capped: a customer with a very long history must not cost hundreds of reads per view
+  const snap = await getAdminDb().collection('loyaltyLedger').where('userId', '==', userId).limit(120).get();
   return snap.docs.map((d: any) => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, limit);
 }

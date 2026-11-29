@@ -1,4 +1,6 @@
 import { withLog } from '@/lib/logger';
+import { limited, clientIp } from '@/lib/rate-limit';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 
@@ -12,6 +14,7 @@ const digits = (s: any) => String(s || '').replace(/\D/g, '').replace(/^965/, ''
  * email or phone used on the order. Only non-sensitive fields are returned (no address).
  */
 async function __POST(req: NextRequest) {
+  if (limited(`track:${clientIp(req)}`, 12, 10 * 60_000)) return NextResponse.json({ error: 'Too many requests. Please wait a moment and try again.' }, { status: 429 });   // order numbers are guessable: slow guessing down
   try {
     const { orderNumber, contact } = await req.json();
     const no = String(orderNumber || '').trim().toUpperCase();
