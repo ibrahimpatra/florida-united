@@ -5,6 +5,8 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { getAdminAuth, getAdminDb } from './firebase-admin';
+import { findUserByEmail } from './user-lookup';
+import { limited } from './rate-limit';
 
 declare module 'next-auth' {
   interface Session {
@@ -44,12 +46,13 @@ export const authOptions: NextAuthOptions = {
         if (!credentials?.email || !credentials?.password) { log.warn('auth', 'login rejected: email or password missing'); return null; }
 
         const db = getAdminDb();
-        const usersRef = db.collection('users');
-        const snap = await usersRef.where('email', '==', credentials.email).limit(1).get();
+        // 10 tries per 10 minutes per email: slows password guessing and costs no reads once refused
+        if (limited(`login:${String(credentials.email).trim().toLowerCase()}`, 10, 10 * 60_000)) { log.warn('auth', 'login blocked: too many attempts', { email: credentials.email }); throw new Error('Too many attempts. Please wait a few minutes and try again.'); }
+        const found = await findUserByEmail(db, credentials.email);
 
-        if (snap.empty) { log.warn('auth', 'login failed: no account with this email', { email: credentials.email }); return null; }
+        if (!found) { log.warn('auth', 'login failed: no account with this email', { email: credentials.email }); return null; }
 
-        const userDoc = snap.docs[0];
+        const userDoc = found;
         const userData = userDoc.data();
 
         if (!userData.password) { log.warn('auth', 'login failed: account has no password (Google sign-in account?)', { email: credentials.email }); return null; }
@@ -66,7 +69,7 @@ export const authOptions: NextAuthOptions = {
           role: userData.role || 'customer',
         };
         } catch (e: any) {
-          if (e?.message === 'Account is deactivated') throw e;
+          if (e?.message === 'Account is deactivated' || /Too many attempts/.test(String(e?.message))) throw e;
           // A server fault (database down, bad keys), not a wrong password. Saved to Admin > Issues.
           log.error('auth', 'login crashed', { error: e?.message });
           void import('./issues').then(m => m.recordIssue({ route: 'login', method: 'POST', status: 500, message: String(e?.message || e) }));
@@ -121,9 +124,9 @@ export const authOptions: NextAuthOptions = {
       // Staff roles are re-read every 5 minutes, so removing someone's admin access works without waiting for their login to expire
       if ((token.role === 'admin' || token.isSuper) && token.id && Date.now() - Number(token.roleAt || 0) > 5 * 60_000) {
         try {
-          const snap = await getAdminDb().collection('users').doc(token.id as string).get();
-          const r = snap.exists ? String(snap.data()?.role || 'customer').toLowerCase() : 'customer';
-          token.isSuper = r === 'superadmin'; token.role = r === 'superadmin' ? 'admin' : r; token.roleAt = Date.now();
+          // roleOf() keeps each person's role for a minute per server, so an admin clicking around costs about one read a minute, not one per request
+          const r = await (await import('./roles')).roleOf(token.id as string);
+          if (r !== null) { token.isSuper = r === 'superadmin'; token.role = r === 'superadmin' ? 'admin' : r; token.roleAt = Date.now(); }
         } catch { /* keep the current role if the database is unreachable */ }
       }
       // A superadmin acts as "admin" everywhere (existing checks keep working) and carries a flag for the 3 super-only tabs.

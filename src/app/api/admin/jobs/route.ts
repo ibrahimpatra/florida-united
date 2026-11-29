@@ -18,7 +18,7 @@ async function __GET() {
   const no = await guard(); if (no) return no;
   // one count query (billed per 1000 matches, not per job) tells the page whether anything is waiting
   let queued = 0; try { queued = (await getAdminDb().collection('jobs').where('status', '==', 'queued').count().get()).data().count; } catch { /* page falls back to what it can see */ }
-  return NextResponse.json({ jobs: await listJobs(60), queued });
+  return NextResponse.json({ jobs: await listJobs(40), queued });
 }
 /** POST { action: 'run' | 'retry' | 'queue-missing', id? } */
 async function __POST(req: NextRequest) {

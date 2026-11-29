@@ -51,11 +51,11 @@ export function scoreRecommendations(seeds: any[], candidates: any[], pairs: Pai
   return [...picked, ...later].slice(0, limit);
 }
 
-/** Pairs from recent real orders. Cached for 15 minutes so shoppers do not cause a Firestore read each time. */
+/** Pairs from recent real orders. Cached for 3 hours per server (250 orders is a lot of reads, and the pairs barely change). */
 let pairCache: { at: number; pairs: Pairs } | null = null;
 export function __resetRecommendCache() { pairCache = null; }
 export async function loadPairCounts(): Promise<Pairs> {
-  if (pairCache && Date.now() - pairCache.at < 15 * 60_000) return pairCache.pairs;
+  if (pairCache && Date.now() - pairCache.at < 3 * 60 * 60_000) return pairCache.pairs;
   const pairs: Pairs = new Map();
   try {
     const snap = await getAdminDb().collection('orders').orderBy('createdAt', 'desc').limit(250).get();

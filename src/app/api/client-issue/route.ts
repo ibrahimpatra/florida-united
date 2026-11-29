@@ -3,12 +3,15 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { reportIssue } from '@/lib/issues';
 import { withLog } from '@/lib/logger';
+import { limited, clientIp } from '@/lib/rate-limit';
+
 
 export const dynamic = 'force-dynamic';
 let windowAt = 0, seen = 0;
 
 /** The browser reports a failure it saw (for example an upload that failed) so it shows up in Admin > Issues. Signed-in users only, short text only. */
 async function __POST(req: NextRequest) {
+  if (limited(`ci:${clientIp(req)}`, 30, 60_000)) return NextResponse.json({ ok: false }, { status: 429 });
   const session = await getServerSession(authOptions);
   // Visitors who are not signed in can report too (a checkout that crashes for a guest matters), but only a few per minute per server.
   const now = Date.now(); if (now - windowAt > 60_000) { windowAt = now; seen = 0; }

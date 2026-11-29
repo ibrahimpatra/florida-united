@@ -1,9 +1,12 @@
 import { withLog } from '@/lib/logger';
+import { limited, clientIp } from '@/lib/rate-limit';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash, randomBytes } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { sendPasswordResetEmail } from '@/lib/email';
+import { findUserByEmail } from '@/lib/user-lookup';
 
 export const dynamic = 'force-dynamic';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -14,14 +17,14 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
  */
 async function __POST(req: NextRequest) {
   const ok = NextResponse.json({ ok: true });
+  if (limited(`forgot:${clientIp(req)}`, 6, 10 * 60_000)) return ok;   // same answer as always: nothing to learn, nothing read
   try {
     const { email } = await req.json();
     const addr = String(email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) return ok;
     const db = getAdminDb();
-    const u = await db.collection('users').where('email', '==', addr).limit(1).get();
-    if (u.empty) return ok;
-    const user = u.docs[0];
+    const user = await findUserByEmail(db, addr);
+    if (!user) return ok;
     if (!(user.data() as any).password) return ok; // Google-only account: nothing to reset
 
     // One link per minute per account.

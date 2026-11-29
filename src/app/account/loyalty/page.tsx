@@ -19,7 +19,7 @@ const fill = (s: string, v: Record<string, any>) => s.replace(/\{(\w+)\}/g, (_, 
 export default function LoyaltyPage() {
   const { isArabic } = useLanguage(); const x = isArabic ? TX.ar : TX.en;
   const { status } = useSession();
-  const { info, loading, reload } = useLoyaltyState();
+  const { info, loading, reload } = useLoyaltyState(true);
   const [joining, setJoining] = useState(false);
 
   const join = async () => {

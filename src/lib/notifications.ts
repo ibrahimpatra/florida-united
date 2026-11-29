@@ -8,7 +8,8 @@
  * Writing a notification must never break the thing that caused it, so every writer swallows its own errors.
  */
 import { getAdminDb } from './firebase-admin';
-import { memo, dropMemo } from './memo';
+import { memo, dropMemo, dbId } from './memo';
+const nk = (rest: string) => `notes:${dbId(getAdminDb())}:${rest}`;   // per database object, so a changed connection never shows another one's list
 
 export interface Note { id: string; type: string; title: string; titleAr?: string; body?: string; bodyAr?: string; href?: string; createdAt: string; kind?: 'mine' | 'broadcast' }
 export type NoteInput = Omit<Note, 'id' | 'createdAt' | 'kind'>;
@@ -17,16 +18,21 @@ const clean = (n: NoteInput) => Object.fromEntries(Object.entries({ ...n, create
 
 export async function notifyUser(uid: string | undefined, n: NoteInput) {
   if (!uid) return;
+  dropMemo(nk(`me:${uid}`));
   try { await getAdminDb().collection('users').doc(uid).collection('notifications').add(clean(n)); } catch (e: any) { console.error('[notify user]', e?.message); }
+  dropMemo(nk(`me:${uid}`));
 }
 export async function notifyAdmins(n: NoteInput) {
+  dropMemo(nk('admin:'));
   try { await getAdminDb().collection('adminNotifications').add(clean(n)); } catch (e: any) { console.error('[notify admins]', e?.message); }
+  dropMemo(nk('admin:'));
 }
 export async function createBroadcast(n: NoteInput) {
+  dropMemo(nk('me:'));
   const ref = await getAdminDb().collection('broadcasts').add(clean(n));
-  dropMemo('broadcasts'); return ref.id;
+  dropMemo('broadcasts'); dropMemo(nk('me:')); return ref.id;
 }
-export async function deleteBroadcast(id: string) { await getAdminDb().collection('broadcasts').doc(id).delete(); dropMemo('broadcasts'); }
+export async function deleteBroadcast(id: string) { await getAdminDb().collection('broadcasts').doc(id).delete(); dropMemo('broadcasts'); dropMemo(nk('me:')); }
 
 export async function listBroadcasts(limit = 20): Promise<Note[]> {
   return memo(`broadcasts:${limit}`, 60_000, async () => {
@@ -35,13 +41,16 @@ export async function listBroadcasts(limit = 20): Promise<Note[]> {
   });
 }
 
-export async function listFor(uid: string, scope: 'me' | 'admin'): Promise<{ items: Note[]; readAt: string; unread: number }> {
+type NoteList = { items: Note[]; readAt: string; unread: number };
+/** The bell's list is remembered for 2 minutes per person and server (about 20 reads each time otherwise); reading or a new message for that person clears it. */
+export function listFor(uid: string, scope: 'me' | 'admin'): Promise<NoteList> { return memo(nk(`${scope}:${uid}`), 120_000, () => listForFresh(uid, scope)); }
+async function listForFresh(uid: string, scope: 'me' | 'admin'): Promise<NoteList> {
   const db = getAdminDb();
   const stateRef = db.collection('notifState').doc(uid);
   const field = scope === 'admin' ? 'adminReadAt' : 'readAt';
   const [state, mine, bc] = await Promise.all([
     stateRef.get(),
-    (scope === 'admin' ? db.collection('adminNotifications') : db.collection('users').doc(uid).collection('notifications')).orderBy('createdAt', 'desc').limit(20).get(),
+    (scope === 'admin' ? db.collection('adminNotifications') : db.collection('users').doc(uid).collection('notifications')).orderBy('createdAt', 'desc').limit(15).get(),
     scope === 'me' ? listBroadcasts(5) : Promise.resolve([] as Note[]),
   ]);
   let readAt = (state.data() as any)?.[field] as string | undefined;
@@ -52,6 +61,7 @@ export async function listFor(uid: string, scope: 'me' | 'admin'): Promise<{ ite
 }
 
 export async function markAllRead(uid: string, scope: 'me' | 'admin') {
+  dropMemo(nk(`${scope}:${uid}`));
   await getAdminDb().collection('notifState').doc(uid).set({ [scope === 'admin' ? 'adminReadAt' : 'readAt']: new Date().toISOString() }, { merge: true });
 }
 

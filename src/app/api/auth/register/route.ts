@@ -1,12 +1,18 @@
 import { withLog } from '@/lib/logger';
+import { limited, clientIp } from '@/lib/rate-limit';
+
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { sendWelcomeEmail } from '@/lib/email';
+import { findUserByEmail } from '@/lib/user-lookup';
 
 async function __POST(req: NextRequest) {
+  if (limited(`reg:${clientIp(req)}`, 8, 10 * 60_000)) return NextResponse.json({ error: 'Too many requests. Please wait a moment and try again.' }, { status: 429 });
   try {
-    const { name, email, password, phone } = await req.json();
+    const body = await req.json();
+    const { name, password, phone } = body;
+    const email = String(body?.email || '').trim().toLowerCase();   // always stored in lower case (login and reset match it that way)
 
     if (!name || !email || !password) {
       return NextResponse.json({ error: 'All fields required' }, { status: 400 });
@@ -20,8 +26,8 @@ async function __POST(req: NextRequest) {
     const adminAuth = getAdminAuth();
 
     // Check Firestore for existing user
-    const existing = await db.collection('users').where('email', '==', email).limit(1).get();
-    if (!existing.empty) {
+    const existing = await findUserByEmail(db, email);
+    if (existing) {
       return NextResponse.json({ error: 'Email already registered' }, { status: 409 });
     }
 

@@ -1,15 +1,18 @@
 import { productLink } from '@/lib/site-url';
 import { withLog } from '@/lib/logger';
+import { limited, clientIp } from '@/lib/rate-limit';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getBrand } from '@/lib/brand-server';
-import { adminGetProductById } from '@/lib/firestore-admin';
+import { getProductByIdCached } from '@/lib/firestore-admin';
 
 async function __GET(req: NextRequest) {
+  if (limited(`wa:${clientIp(req)}`, 60, 60_000)) return NextResponse.json({ error: 'Too many requests. Please wait a moment and try again.' }, { status: 429 });
   const productId = new URL(req.url).searchParams.get('productId');
   if (!productId) return NextResponse.json({ error: 'productId required' }, { status: 400 });
   try {
     const SITE_CONFIG = await getBrand();
-    const product = await adminGetProductById(productId);
+    const product = await getProductByIdCached(productId);
     if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const url = `${productLink(product.slug)}`;
     const fmtKWD = (n: number) => `KWD ${n.toFixed(3)}`;

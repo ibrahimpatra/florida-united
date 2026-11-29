@@ -1,4 +1,6 @@
 import { withLog } from '@/lib/logger';
+import { limited, clientIp } from '@/lib/rate-limit';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -7,6 +9,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 export const dynamic = 'force-dynamic';
 
 async function __POST(req: NextRequest) {
+  if (limited(`news:${clientIp(req)}`, 6, 10 * 60_000)) return NextResponse.json({ error: 'Too many requests. Please wait a moment and try again.' }, { status: 429 });
   try {
     const { email, lang } = await req.json();
     const e = String(email || '').trim().toLowerCase();

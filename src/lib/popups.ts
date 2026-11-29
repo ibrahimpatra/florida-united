@@ -77,6 +77,7 @@ export async function updatePopup(id: string, raw: any) { dropCfg();
 export const deletePopup = async (id: string) => { await col().doc(id).delete(); dropCfg(); };
 export async function popupEvent(id: string, type: 'view' | 'click') {
   const { FieldValue } = await import('firebase-admin/firestore');
-  const ref = col().doc(id); if (!(await ref.get()).exists) return;
-  await ref.update({ [type === 'view' ? 'views' : 'clicks']: FieldValue.increment(1) });
+  // no read first: update() simply fails for an id that does not exist (saves a read on every popup view)
+  try { await col().doc(id).update({ [type === 'view' ? 'views' : 'clicks']: FieldValue.increment(1) }); }
+  catch (e: any) { if (e?.code === 5 || /NOT_FOUND|No document|not found/i.test(String(e?.message))) return; throw e; }
 }

@@ -93,6 +93,14 @@ export async function enqueueImageCopies(productIds: string[]): Promise<number> 
   return ids.length;
 }
 
+/** Products changed by background jobs since the last announcement. One marker bump per run instead of one per job keeps the change log short (a long import used to overflow it and make every server re-read the whole catalogue). */
+const touchedProducts = new Set<string>();
+async function announceTouched() {
+  if (!touchedProducts.size) return;
+  const ids = [...touchedProducts]; touchedProducts.clear();
+  try { (await import('./firestore-admin')).invalidateProductCache?.(false, { ids }); } catch { /* refreshes on its own */ }
+}
+
 export async function runJob(id: string): Promise<Job | null> {
   const db = getAdminDb(); const ref = db.collection(COL).doc(id);
   const claimed = await db.runTransaction(async (tx: any) => {
@@ -125,7 +133,8 @@ export async function runJob(id: string): Promise<Job | null> {
       const cur: string[] = Array.isArray(fresh?.images) ? fresh.images : imgs;
       const map = new Map(imgs.map((o, i) => [o, next[i]]));
       await pRef.update({ images: cur.map(u => map.get(u) ?? u), updatedAt: new Date().toISOString() });
-      try { (await import('./firestore-admin')).invalidateProductCache?.(false, { ids: [claimed.productId] }); } catch { /* refreshes on its own */ }
+      touchedProducts.add(claimed.productId);   // announced to the other servers ONCE per run (runQueued), not once per job
+      try { (await import('./firestore-admin')).invalidateProductCache?.(true, { ids: [claimed.productId] }); } catch { /* refreshes on its own */ }
       // a picture that could not be fetched is a final answer for this link: do not retry forever
       await finish({ status: failed.length && !copied ? 'failed' : 'done', productName: String(p.name || ''), attempts: failed.length && !copied ? MAX_ATTEMPTS : claimed.attempts + 1, error: failed.join(' | ').slice(0, 400), result: { copied, failed: failed.length } });
       return null;
@@ -154,6 +163,7 @@ export async function runJob(id: string): Promise<Job | null> {
     for (const k of missing) { if (k === 'nameAr' || k === 'shortDescriptionAr') { if (fields[k]) patch[k] = fields[k]; } else if (k === 'tags') { if (tags.length) patch.tags = tags; } else if (fields[k]) patch[k] = fields[k]; }
     if (!Object.keys(patch).length) throw new Error('The AI returned nothing usable.');
     await db.collection('products').doc(claimed.productId).update({ ...patch, seoAutoFilledAt: new Date().toISOString() });
+    touchedProducts.add(claimed.productId);
     try { (await import('./firestore-admin')).invalidateProductCache?.(true, { ids: [claimed.productId] }); } catch { /* cache refreshes on its own */ }   // only this product is re-read
     await finish({ status: 'done', provider, error: '', result: { filled: Object.keys(patch) } });
   } catch (e: any) {
@@ -165,7 +175,7 @@ export async function runJob(id: string): Promise<Job | null> {
   return null;
 }
 
-export async function listJobs(limit = 100): Promise<Job[]> {
+export async function listJobs(limit = 40): Promise<Job[]> {
   // newest first and capped: the page must never read the whole job history (hundreds of documents) every time it refreshes
   const snap = await getAdminDb().collection(COL).orderBy('updatedAt', 'desc').limit(limit).get();
   return snap.docs.map((d: any) => ({ id: d.id, ...d.data() } as Job));
@@ -184,6 +194,7 @@ export async function runQueued(budgetMs = 40_000): Promise<{ ran: number; left:
     if (Date.now() - t0 > budgetMs - 12_000) break;
     await runJob(j.id); ran++;
   }
+  await announceTouched();
   return { ran, left: Math.max(0, all.length - ran) };
 }
 
@@ -203,16 +214,17 @@ export async function queueAllMissing(max = 100): Promise<number> {
       await ref.set({ type: 'fill', collection: c, status: 'queued', productId: d.id, productName: String((d.data() as any)[SPECS[c].nameField] || ''), attempts: 0, createdAt: iso, updatedAt: iso }); extra++;
     }
   }
-  const snap = await getAdminDb().collection('products').get();
+  // products come from the shared in-memory list (no 3,000-document scan); only the ones that really miss something cost a read
+  const prods = await (await import('./firestore-admin')).getCachedProducts();
   let n = 0;
-  for (const d of snap.docs) {
+  for (const p of prods as any[]) {
     if (n >= max) break;
-    if (!missingSeo(d.data()).length) continue;
-    const id = `seo_${d.id}`; const ref = getAdminDb().collection(COL).doc(id);
+    if (!missingSeo(p).length) continue;
+    const id = `seo_${p.id}`; const ref = getAdminDb().collection(COL).doc(id);
     const cur = await ref.get();
     if (cur.exists && ['queued', 'running'].includes((cur.data() as any).status)) continue;
     const iso = new Date().toISOString();
-    await ref.set({ type: 'seo', status: 'queued', productId: d.id, productName: String((d.data() as any).name || ''), attempts: 0, createdAt: iso, updatedAt: iso }); n++;
+    await ref.set({ type: 'seo', status: 'queued', productId: p.id, productName: String(p.name || ''), attempts: 0, createdAt: iso, updatedAt: iso }); n++;
   }
   return n + extra;
 }

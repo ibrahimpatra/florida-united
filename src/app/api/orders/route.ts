@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { adminGetAllOrders } from '@/lib/firestore-admin';
+import { adminGetAllOrders, dropOrderMemo } from '@/lib/firestore-admin';
 import { placeOrderHandler } from '@/lib/place-order-handler';
 
 export const dynamic = 'force-dynamic';
@@ -21,8 +21,9 @@ async function __GET(req: NextRequest) {
     const sp = new URL(req.url).searchParams;
     // Everyone (admins included) gets ONLY their own orders by default. The all-orders list needs ?scope=all AND the admin role.
     if (sp.get('scope') === 'all' && String(session.user.role).toLowerCase() === 'admin') {
+      if (sp.get('fresh') === '1') dropOrderMemo();
       return NextResponse.json(await adminGetAllOrders({
-        status: sp.get('status') || 'all', page: parseInt(sp.get('page') || '1'), search: sp.get('q') || undefined,
+        status: sp.get('status') || 'all', page: parseInt(sp.get('page') || '1'), search: sp.get('q') || undefined, after: sp.get('after') || undefined,
       }));
     }
     // Customer: single-field query (no composite index needed) → sort in memory.
