@@ -118,8 +118,8 @@ export default function CheckoutPage() {
     <><Header />
     <div className="container-custom py-4 md:py-8 max-w-6xl pb-28 lg:pb-10">
       <h1 className="text-xl md:text-2xl font-black text-gray-900 mb-3 md:mb-6">{t('checkout.title')}</h1>
-      <div className="grid lg:grid-cols-2 gap-5 lg:gap-10">
-        <div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-10">
+        <div className="min-w-0">
           <KuwaitCheckoutForm
             items={items}
             governorate={governorate}
@@ -144,7 +144,7 @@ export default function CheckoutPage() {
         </div>
 
         {sumOpen && <div className="fixed inset-0 z-[55] bg-black/40 lg:hidden" onClick={() => setSumOpen(false)} aria-hidden="true" />}
-        <div className="lg:sticky lg:top-28 space-y-4 h-fit">
+        <div className="lg:sticky lg:top-28 space-y-4 h-fit min-w-0">
           {/* Phones: this card is the sheet that slides up from the bottom bar. Large screens: it stays in the side column. */}
           <div role={sumOpen ? 'dialog' : undefined} aria-label={t('checkout.orderSummary')}
             className={`${sumOpen ? 'fixed inset-x-0 bottom-0 z-[60] max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-3xl bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.25)] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] animate-sheet-up' : 'hidden'} lg:static lg:block lg:max-h-none lg:overflow-visible lg:rounded-2xl lg:bg-gray-50 lg:p-5 lg:shadow-none lg:animate-none`}>

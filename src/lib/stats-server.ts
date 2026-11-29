@@ -23,8 +23,8 @@ import { AggregateField, FieldPath } from 'firebase-admin/firestore';
 import { kuwaitDay } from './revenue';
 const dayKeyBack = (n: number) => kuwaitDay(new Date(Date.now() - n * 864e5));
 const iso = (v: any) => (v && typeof v.toDate === 'function' ? v.toDate().toISOString() : v);
-const ALL_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'return_approved', 'return_rejected', 'return_picked_up', 'returned', 'refunded', 'cancelled'];
-const IN_PROGRESS = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery'];
+const ALL_STATUSES = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'return_approved', 'return_rejected', 'return_picked_up', 'returned', 'refunded', 'cancelled'];
+const IN_PROGRESS = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery'];
 const r3 = (n: number) => Math.round((n + Number.EPSILON) * 1000) / 1000;
 
 let lastSettleAt = 0;

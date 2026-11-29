@@ -31,19 +31,34 @@ test('cancel restores stock once', async () => {
   await assert.rejects(() => changeOrderStatus({ orderId: 'o1', actor: admin, status: 'shipped' } as any), /cancelled/);
 });
 
-test('status flow: no skipping steps, shipping needs tracking, shipped cannot be cancelled by anyone', async () => {
-  await assert.rejects(() => changeOrderStatus({ orderId: 'o1', actor: admin, status: 'delivered' } as any), /can only move to/);
+test('status flow: forward jumps ok, shipping needs tracking, shipped cannot be cancelled, delivered locked', async () => {
   await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'confirmed' } as any);
-  await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'processing' } as any);
+  await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'packed' } as any);
+  assert.equal(db.read('orders', 'o1').status, 'packed');
   await assert.rejects(() => changeOrderStatus({ orderId: 'o1', actor: admin, status: 'shipped' } as any), /tracking/);
   await changeOrderStatus({ orderId: 'o1', actor: admin, trackingNumber: 'T1', carrier: 'DHL' } as any);
   assert.equal(db.read('orders', 'o1').status, 'shipped');
   await assert.rejects(() => changeOrderStatus({ orderId: 'o1', actor: admin, status: 'cancelled' } as any), /cannot be cancelled/);
   await assert.rejects(() => changeOrderStatus({ orderId: 'o1', actor: cust, status: 'cancelled' } as any), /no longer be cancelled/);
-  await assert.rejects(() => changeOrderStatus({ orderId: 'o1', actor: admin, status: 'processing' } as any), /can only move to/);
-  await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'out_for_delivery' } as any);
   await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'delivered' } as any);
+  assert.equal(db.read('orders', 'o1').status, 'delivered');
+  assert.equal(db.read('orders', 'o1').paymentStatus, 'paid');
   await assert.rejects(() => changeOrderStatus({ orderId: 'o1', actor: admin, status: 'confirmed' } as any), /cannot be changed/);
+});
+test('jump from pending straight to delivered records the skipped steps', async () => {
+  await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'delivered' } as any);
+  const o = db.read('orders', 'o1');
+  assert.equal(o.status, 'delivered');
+  const last = o.statusHistory[o.statusHistory.length - 1];
+  assert.ok(Array.isArray(last.skipped) && last.skipped.includes('processing'));
+});
+test('moving back is a silent correction', async () => {
+  await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'processing' } as any);
+  const r: any = await changeOrderStatus({ orderId: 'o1', actor: admin, status: 'confirmed' } as any);
+  assert.equal(db.read('orders', 'o1').status, 'confirmed');
+  assert.equal(r.correction, true);
+  const o = db.read('orders', 'o1');
+  assert.equal(o.statusHistory[o.statusHistory.length - 1].correction, true);
 });
 test('return flow only moves in order; rejected/refunded are final', async () => {
   db.seed('orders', 'r1', { orderNumber: 'R', userId: 'u1', paymentMethod: 'cod', paymentStatus: 'paid', status: 'return_requested', total: 5, items: [], statusHistory: [] });

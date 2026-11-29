@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ProductCard } from '@/components/product/ProductCard';
 import { ProductSkeleton } from '@/components/product/ProductSkeleton';
+import { cachedJson } from '@/lib/client-cache';
 import type { Product } from '@/types';
 
 export function FeaturedProducts() {
@@ -9,8 +10,7 @@ export function FeaturedProducts() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/products?featured=true&limit=8')
-      .then(r => r.json())
+    cachedJson('/api/products?featured=true&limit=8', { ttlMs: 2 * 60_000 })
       .then(d => { setProducts(d.items || []); setLoading(false); })
       .catch(() => setLoading(false));
   }, []);

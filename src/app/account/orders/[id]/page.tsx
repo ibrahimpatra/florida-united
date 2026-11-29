@@ -109,7 +109,7 @@ export default function OrderDetailPage() {
     <Footer /></div>
   );
 
-  const currentIdx = STEP_ORDER.indexOf(order.status);
+  const currentIdx = STEP_ORDER.indexOf(order.status === 'packed' ? 'processing' : order.status === 'out_for_delivery' ? 'shipped' : order.status);   // packed = still being prepared; out for delivery = on its way
   const isCancelled = order.status === 'cancelled';
 
   return (

@@ -183,7 +183,7 @@ export function KuwaitCheckoutForm({ items, governorate, onGovernorateChange, ra
       {saved.length > 0 && (
         <section>
           <h3 className="text-sm font-bold text-gray-900 mb-2 flex items-center gap-2"><MapPin className="w-4 h-4 text-brand-600" />{t('checkout.savedAddresses')}</h3>
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 max-w-full">
             {saved.map(a => (
               <button key={a.id} type="button" onClick={() => applyAddress(a)}
                 className={`flex-shrink-0 text-start rounded-xl border-2 px-3 py-2 text-xs min-w-[170px] ${pickedId === a.id ? 'border-brand-500 bg-brand-50' : 'border-gray-200'}`}>

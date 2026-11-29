@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Truck, Package, CheckCircle, Mail, MessageCircle, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { useBusy } from '@/components/layout/BusyLayer';
-import { nextSteps, STEP_LABEL } from '@/lib/order-flow';
+import { nextSteps, STEP_LABEL, describeMove } from '@/lib/order-flow';
 import { formatPrice, formatDateTime, getStatusLabel, ORDER_STATUSES, getStatusColor } from '@/lib/utils';
 import { toast } from 'react-hot-toast';
 import type { Order } from '@/types';
@@ -15,6 +15,7 @@ export default function AdminOrderDetailPage() {
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [jumpTo, setJumpTo] = useState('');
   const [newStatus, setNewStatus] = useState('');
   const [statusNote, setStatusNote] = useState('');
   const [tracking, setTracking] = useState('');
@@ -39,7 +40,7 @@ export default function AdminOrderDetailPage() {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast.error(d.error || `Update failed (${res.status})`); setNewStatus(order?.status || ''); }
       else {
-        toast.success(newStatus === 'cancelled' ? 'Order cancelled, stock restored' : 'Status updated, customer notified');
+        toast.success(newStatus === 'cancelled' ? 'Order cancelled, stock restored' : d.correction ? 'Status corrected (customer was not messaged)' : 'Status updated, customer notified');
         if (d.needsRefund) toast('This order was already paid online - issue the refund in Stripe.', { duration: 9000 });
         setStatusNote(''); await load();
       }
@@ -168,6 +169,8 @@ export default function AdminOrderDetailPage() {
                   <div>
                     <p className="text-sm font-bold text-gray-800">{getStatusLabel(h.status)}</p>
                     {h.note && <p className="text-xs text-gray-500">{h.note}</p>}
+                    {(h as any).correction && <p className="text-xs text-amber-600">Correction from {getStatusLabel((h as any).from || '')} (customer not messaged)</p>}
+                    {(h as any).skipped?.length > 0 && <p className="text-xs text-amber-600">Skipped: {(h as any).skipped.map(getStatusLabel).join(', ')}</p>}
                     <p className="text-xs text-gray-400">{formatDateTime(h.createdAt)}</p>
                   </div>
                 </div>
@@ -219,21 +222,43 @@ export default function AdminOrderDetailPage() {
               </p>
             ) : (<>
               <textarea value={statusNote} onChange={e=>setStatusNote(e.target.value)} placeholder="Optional note to customer..." rows={2} className="input-field text-sm py-2 mb-3 resize-none"/>
+              {/* the usual next step, one tap */}
               <div className="flex flex-col gap-2">
-                {steps.filter(x => x !== 'shipped').map(x => (
+                {steps.filter(x => x !== 'shipped' && describeMove(order.status, x).kind === 'forward' && describeMove(order.status, x).skipped.length === 0).map(x => (
                   <button key={x} disabled={saving} onClick={() => updateStatus(x)}
-                    className={`${x === 'cancelled' || x === 'return_rejected' ? 'btn-outline text-red-600 border-red-200' : 'btn-primary'} w-full py-2 text-sm disabled:opacity-50`}>
+                    className="btn-primary w-full py-2 text-sm disabled:opacity-50">
                     {saving ? 'Saving…' : STEP_LABEL[x] || getStatusLabel(x)}
                   </button>
                 ))}
               </div>
+              {/* any other status: jump ahead, step back to fix a mistake, or cancel */}
+              {steps.length > 1 && (
+                <div className="mt-3 pt-3 border-t border-gray-100">
+                  <label className="text-xs font-semibold text-gray-500 block mb-1">Move to any other status</label>
+                  <div className="flex gap-2">
+                    <select value={jumpTo} onChange={e=>setJumpTo(e.target.value)} className="input-field text-sm py-2 flex-1 min-w-0">
+                      <option value="">Choose…</option>
+                      {steps.map(x => <option key={x} value={x}>{getStatusLabel(x)}</option>)}
+                    </select>
+                    <button disabled={saving || !jumpTo} onClick={() => {
+                      const mv = describeMove(order.status, jumpTo);
+                      if (jumpTo === 'shipped' && !order.trackingNumber) { toast('Enter the carrier and tracking number below to ship this order.'); document.getElementById('ship-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+                      const warn = jumpTo === 'cancelled' ? 'Cancel this order? Stock is restored and the customer is told.'
+                        : mv.kind === 'backward' ? `Move back to "${getStatusLabel(jumpTo)}"? This is a correction: the customer is NOT messaged.`
+                        : mv.skipped.length ? `Jump to "${getStatusLabel(jumpTo)}" and skip ${mv.skipped.map(getStatusLabel).join(', ')}? The customer gets one message for the final status.` : '';
+                      if (warn && !confirm(warn)) return;
+                      updateStatus(jumpTo); setJumpTo('');
+                    }} className="btn-outline px-4 py-2 text-sm disabled:opacity-50">Apply</button>
+                  </div>
+                </div>
+              )}
             </>)}
           </div>
 
           {/* Shipping: carrier + tracking is what moves Processing → Shipped */}
-          {['processing', 'shipped'].includes(order.status) && (
-          <div className="card p-5">
-            <h3 className="font-bold text-gray-800 mb-3 flex items-center gap-2"><Truck className="w-4 h-4 text-brand-600"/>{order.status === 'processing' ? 'Ship this order' : 'Tracking info'}</h3>
+          {['pending', 'confirmed', 'processing', 'packed', 'shipped'].includes(order.status) && (
+          <div className="card p-5" id="ship-card">
+            <h3 className="font-bold text-gray-800 mb-3 flex items-center gap-2"><Truck className="w-4 h-4 text-brand-600"/>{order.status !== 'shipped' ? 'Ship this order' : 'Tracking info'}</h3>
             {order.trackingNumber && (
               <div className="bg-green-50 border border-green-200 rounded-xl p-3 mb-3 text-sm">
                 <p className="font-bold text-green-700">{order.shippingCarrier}: {order.trackingNumber}</p>
@@ -244,7 +269,7 @@ export default function AdminOrderDetailPage() {
             </select>
             <input value={tracking} onChange={e=>setTracking(e.target.value)} placeholder="Tracking number" className="input-field text-sm py-2 mb-2"/>
             <button onClick={updateTracking} disabled={saving||!tracking} className="btn-primary w-full py-2 text-sm disabled:opacity-50">
-              {saving?'Saving...':order.status === 'processing' ? 'Mark as shipped & notify' : 'Update tracking'}
+              {saving?'Saving...':order.status !== 'shipped' ? 'Mark as shipped & notify' : 'Update tracking'}
             </button>
           </div>
           )}

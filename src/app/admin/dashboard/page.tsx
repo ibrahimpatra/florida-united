@@ -14,7 +14,7 @@ import { formatPrice, formatDate, getStatusLabel } from '@/lib/utils';
 import type { DashboardStats } from '@/types';
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: '#f59e0b', confirmed: '#3b82f6', processing: '#8b5cf6',
+  pending: '#f59e0b', confirmed: '#3b82f6', processing: '#8b5cf6', packed: '#0284c7',
   out_for_delivery: '#0ea5e9', shipped: '#06b6d4', delivered: '#10b981', cancelled: '#ef4444', returned: '#f97316',
   return_requested: '#f59e0b', return_approved: '#fb923c', return_picked_up: '#f97316', return_rejected: '#64748b', refunded: '#dc2626',
 };

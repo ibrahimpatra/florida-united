@@ -90,6 +90,8 @@ const baseAr = {
     placedOn: 'تاريخ الطلب', payment: 'الدفع', refundNote: 'لقد دفعت إلكترونيًا — سيقوم فريقنا بمعالجة استرداد المبلغ.',
     s_pending: 'قيد الانتظار', s_confirmed: 'تم التأكيد', s_processing: 'قيد التجهيز', s_shipped: 'في الطريق إليك',
     s_delivered: 'تم التسليم', s_cancelled: 'ملغي', s_returned: 'مرتجع',
+    s_packed: 'تم التجهيز وجاهز للتوصيل', s_out_for_delivery: 'خرج للتوصيل', s_refunded: 'تم الاسترداد', s_return_requested: 'تم طلب الإرجاع',
+    s_return_approved: 'تمت الموافقة على الإرجاع', s_return_rejected: 'تم رفض الإرجاع', s_return_picked_up: 'تم استلام المرتجع',
   },
   auth: {
     signIn: 'تسجيل الدخول', signUp: 'إنشاء حساب',

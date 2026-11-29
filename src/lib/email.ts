@@ -189,6 +189,7 @@ export async function sendOrderStatusUpdate(order: Order, newStatus: string, not
   SITE_CONFIG = await getBrand();
   const statusMessages: Record<string, { title: string; body: string; emoji?: string }> = {
     processing: { title: 'Order Being Processed', body: 'We\'re preparing your items for shipment.' },
+    packed: { title: 'Order Packed', body: 'Your order is packed and ready for delivery.' },
     shipped: { title: 'Your Order Has Shipped!', body: `Your order is on its way!${order.trackingNumber ? ` Track with: <strong>${order.trackingNumber}</strong> via ${order.shippingCarrier}` : ''}` },
     out_for_delivery: { title: 'Out for Delivery Today!', body: 'Your order is out for delivery and will arrive today.' },
     delivered: { title: 'Order Delivered!', body: 'Your order has been delivered. We hope you love your products!' },

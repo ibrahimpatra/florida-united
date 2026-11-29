@@ -355,6 +355,12 @@ A new look for every customer-facing page. No logic, server, database or env cha
 - **Read meter** is now central: servers add counts to `readMeter/<day>` once a minute; the page reads that one document (Today / Yesterday).
 - Removed unused browser-side Firestore files. If Firebase shows "quota exceeded", the free plan's 50,000 reads/day was hit: upgrade to Blaze and set a budget alert.
 
+### 9m. v28d open-tasks round (no env change, no new Firestore index)
+- Mobile checkout: the form column could grow wider than the phone (long address chips), so the page looked zoomed and flipped. Grids now size to the screen, inputs are 16px on phones (no iOS focus zoom), and the page cannot scroll sideways.
+- Order status: admin can jump forward to any step (skipped steps are recorded in the history, one message to the customer for the final status), and move back as a silent correction (no message, history says "Correction from X"). New status "Packed". Shipping still needs a tracking number, shipped orders cannot be cancelled, delivered is locked (only the customer return flow moves it). Admin screen: main buttons for the next steps plus "Move to any other status" with a confirmation.
+- Cart on the account: signed-in customers keep their basket on every device. At login the saved and browser carts are merged (one read, one write only if different); later changes are saved 5 seconds after the last tap (one write, skipped when nothing changed). A different customer on the same browser starts with an empty basket. Code: src/lib/cart-sync.ts, /api/account/cart, components/layout/CartSync.tsx.
+- Browser catalogue cache: shop list pages and the home sections reuse the answer for 1 to 2 minutes in the browser (same filters and page are not fetched again). Prices and stock stay fresh enough because the server copy is 30 seconds anyway.
+
 ## 10. SEO
 
 Every public page has its own title, description and canonical link. English and Arabic versions (`/ar/...`) point to each other with `hreflang`. The sitemap lists both and only active products. Product pages carry price and stock data; the home page carries organisation and search-box data; product and category pages carry breadcrumbs. A default share image and app icons are included. Order tracking, cart, checkout and account pages are kept out of search results.
