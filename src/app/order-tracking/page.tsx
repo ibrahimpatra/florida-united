@@ -32,8 +32,8 @@ export default function OrderTrackingPage() {
     setLoading(false);
   };
 
-  // 'out_for_delivery' counts as shipped for the progress bar
-  const idx = order ? STEPS.findIndex(s => s.key === (order.status === 'out_for_delivery' ? 'shipped' : order.status)) : -1;
+  // 'out_for_delivery' counts as shipped and 'packed' as processing for the progress bar
+  const idx = order ? STEPS.findIndex(s => s.key === (order.status === 'out_for_delivery' ? 'shipped' : order.status === 'packed' ? 'processing' : order.status)) : -1;
   const showProgress = order && idx >= 0 && !['cancelled', 'returned', 'refunded'].includes(order.status);
   const onKey = (e: React.KeyboardEvent) => e.key === 'Enter' && track();
 

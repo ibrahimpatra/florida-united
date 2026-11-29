@@ -14,7 +14,7 @@ import type { Order } from '@/types';
 
 const STATUS_COLOR: Record<string,string> = {
   delivered:'badge-green', cancelled:'badge-red', shipped:'badge-blue',
-  pending:'badge-yellow', confirmed:'badge-blue', processing:'badge-blue',
+  pending:'badge-yellow', confirmed:'badge-blue', processing:'badge-blue', packed:'badge-blue',
   return_requested:'badge-orange', refunded:'badge-green',
 };
 

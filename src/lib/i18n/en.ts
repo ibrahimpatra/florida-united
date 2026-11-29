@@ -87,6 +87,8 @@ const baseEn = {
     placedOn: 'Placed on', payment: 'Payment', refundNote: 'You paid online — your refund will be processed by our team.',
     s_pending: 'Pending', s_confirmed: 'Confirmed', s_processing: 'Being Packed', s_shipped: 'Out for Delivery',
     s_delivered: 'Delivered', s_cancelled: 'Cancelled', s_returned: 'Returned',
+    s_packed: 'Packed, ready for delivery', s_out_for_delivery: 'Out for Delivery', s_refunded: 'Refunded', s_return_requested: 'Return requested',
+    s_return_approved: 'Return approved', s_return_rejected: 'Return declined', s_return_picked_up: 'Return picked up',
   },
   auth: {
     signIn: 'Sign In', signUp: 'Create Account',

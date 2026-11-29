@@ -58,6 +58,7 @@
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    overflow-x: clip;   /* last line of defence: nothing may make the page scroll sideways */
   }
 
   body {
@@ -165,6 +166,18 @@
 
   .card-hover {
     @apply card hover:shadow-hover hover:-translate-y-0.5;
+  }
+
+  /*
+   * Phone layout safety (task 94).
+   * 1) A grid with no column template gets ONE auto-sized column. A scrolling row inside it (saved-address chips, carousels) then makes the
+   *    column as wide as all its content, and the whole page turns sideways-scrollable a moment after the data arrives. A single column that is
+   *    allowed to shrink fixes every such grid at once; any grid-cols-* class still overrides this.
+   * 2) Inputs under 16px make iPhones zoom in when tapped (and stay zoomed). Forms use 16px on phones.
+   */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
   }
 
   /* Form elements: soft filled fields */

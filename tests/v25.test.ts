@@ -34,8 +34,8 @@ test('expected 4xx answers are not recorded; a 500 is, and its admin detail only
   assert.ok((await listIssues()).some(i => i.route === '/api/t2' && /db exploded/.test(i.message)));
 });
 test('order flow table', () => {
-  assert.deepEqual(nextSteps('pending'), ['confirmed', 'cancelled']);
-  assert.deepEqual(nextSteps('shipped'), ['out_for_delivery', 'delivered']);
+  assert.deepEqual(nextSteps('pending'), ['confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled']);
+  assert.deepEqual(nextSteps('shipped'), ['pending', 'confirmed', 'processing', 'packed', 'out_for_delivery', 'delivered']);
   assert.deepEqual(nextSteps('delivered'), []);
   assert.deepEqual(nextSteps('cancelled'), []);
   assert.equal(customerCanCancel('processing'), false); assert.equal(adminCanCancel('processing'), true); assert.equal(adminCanCancel('shipped'), false);

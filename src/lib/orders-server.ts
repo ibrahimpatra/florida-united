@@ -447,7 +447,7 @@ export async function cancelOrder(args: { orderId: string; actor: { id: string; 
     if (!isAdmin && o.userId !== args.actor.id) throw new OrderError(403, 'Forbidden', 'FORBIDDEN');
     if (o.status === 'cancelled') return { alreadyCancelled: true, order: plainOrder({ id: snap.id, ...o }) };
 
-    const allowed = isAdmin ? ['pending', 'confirmed', 'processing'] : ['pending', 'confirmed'];
+    const allowed = isAdmin ? ['pending', 'confirmed', 'processing', 'packed'] : ['pending', 'confirmed'];
     if (!allowed.includes(o.status))
       throw new OrderError(400, isAdmin ? `A ${String(o.status).replace(/_/g, ' ')} order cannot be cancelled.` : 'This order can no longer be cancelled online. Please contact support.', 'NOT_CANCELLABLE');
 

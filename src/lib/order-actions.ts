@@ -14,9 +14,9 @@ import { cancelOrder, OrderError } from './orders-server';
 import { log } from './logger';
 import { awardForDelivered } from './loyalty';
 import { holdRevenue, applyRefund } from './revenue';
-import { nextSteps } from './order-flow';
+import { nextSteps, describeMove } from './order-flow';
 
-export const VALID_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'return_approved', 'return_rejected', 'return_picked_up', 'returned', 'refunded'];
+export const VALID_STATUSES = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'return_approved', 'return_rejected', 'return_picked_up', 'returned', 'refunded'];
 const FLOW = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered'];
 const bad = (m: string, code = 'BAD_STATUS') => new OrderError(400, m, code);
 
@@ -62,7 +62,7 @@ export async function changeOrderStatus(i: ChangeInput) {
     throw bad('This card order has not been paid yet, so it cannot be shipped.', 'UNPAID');
 
   if (trackingNumber || carrier) {
-    if (!['processing', 'shipped'].includes(order.status)) throw bad('Tracking can only be added while the order is being processed or shipped.');
+    if (!['pending', 'confirmed', 'processing', 'packed', 'shipped'].includes(order.status)) throw bad('Tracking can only be added before the order is out for delivery.');
     if (!String(trackingNumber || '').trim() || !String(carrier || '').trim()) throw bad('Enter both a tracking number and a carrier.');
   } else if (!status) {
     throw bad('Nothing to update.');
@@ -84,7 +84,9 @@ export async function changeOrderStatus(i: ChangeInput) {
     }
     return { success: true, orderNumber: order.orderNumber as string, status: 'shipped' };
   }
-  await adminUpdateOrderStatus(i.orderId, status!, note);
+  const move = describeMove(order.status, status!);
+  const silent = move.kind === 'backward';   // a correction (for example "out for delivery" clicked too early): nothing is sent to the customer
+  await adminUpdateOrderStatus(i.orderId, status!, note, { skipped: move.skipped, correction: silent, from: order.status });
   if (status === 'delivered') await holdRevenue(i.orderId).catch(e => log.error('orders', 'could not hold revenue', { order: order.orderNumber, error: e?.message }));
   if (status === 'refunded') {   // refund given through the status flow: use the amount on the return request, else the whole order
     try {
@@ -94,6 +96,7 @@ export async function changeOrderStatus(i: ChangeInput) {
     } catch (e: any) { log.error('orders', 'could not book refund in revenue', { order: order.orderNumber, error: e?.message }); }
   }
   if (status === 'delivered') await awardForDelivered(i.orderId).catch(e => log.error('loyalty', 'could not award points', { order: order.orderNumber, error: e?.message }));
+  if (silent) return { success: true, orderNumber: order.orderNumber as string, status: status!, correction: true };
   notifyOrderStatus(order, status!);
   sendOrderStatusUpdate({ ...order, status }, status!, note).catch(e => log.error('email', 'status email failed', { order: order.orderNumber, error: e?.message }));
   sendWhatsAppStatusUpdate({ ...order, status }, status!).catch(e => log.error('whatsapp', 'status message failed', { order: order.orderNumber, error: e?.message }));

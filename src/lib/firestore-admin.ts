@@ -776,7 +776,7 @@ export async function adminGetOrderById(id: string): Promise<Order | null> {
   return toData<Order>(await getAdminDb().collection('orders').doc(id).get());
 }
 
-export async function adminUpdateOrderStatus(id: string, status: string, note?: string): Promise<void> {
+export async function adminUpdateOrderStatus(id: string, status: string, note?: string, meta?: { skipped?: string[]; correction?: boolean; from?: string }): Promise<void> {
   dropOrderMemo();
   const db = getAdminDb();
   const patch: Record<string, any> = {
@@ -784,6 +784,8 @@ export async function adminUpdateOrderStatus(id: string, status: string, note?: 
     updatedAt: FieldValue.serverTimestamp(),
     statusHistory: FieldValue.arrayUnion({
       status, note: note || '', createdAt: new Date().toISOString(),
+      // staff-only details (the customer tracking page does not send these)
+      ...(meta?.skipped?.length ? { skipped: meta.skipped } : {}), ...(meta?.correction ? { correction: true } : {}), ...(meta?.from ? { from: meta.from } : {}),
     }),
   };
   if (status === 'delivered') {

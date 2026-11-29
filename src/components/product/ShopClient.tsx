@@ -130,10 +130,9 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
       if (filters.search)     params.set('q',         filters.search);
       params.set('page',  String(page));
       params.set('limit', '24');
-      const res  = await fetch(`/api/products?${params}`);
-      const data = await res.json();
+      // Same filters/page seen in the last minute come from the browser copy (the server answer is cached for 30 s anyway).
+      const data: any = await cachedJson(`/api/products?${params}`, { ttlMs: 60_000 });
       if (my !== reqId.current) return; // a newer request superseded this one
-      if (!res.ok) throw new Error(data?.error || 'failed');
       setProducts(data.items || []);
       setTotal(data.total   || 0);
       setBrands(Array.isArray(data.brands) ? data.brands : []);

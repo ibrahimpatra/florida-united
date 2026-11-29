@@ -3,13 +3,13 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, Download, RefreshCw, Eye, ChevronDown } from 'lucide-react';
-import { nextSteps } from '@/lib/order-flow';
+import { nextSteps, describeMove } from '@/lib/order-flow';
 import { formatPrice, formatDateTime, getStatusLabel, ORDER_STATUSES } from '@/lib/utils';
 import { toast } from 'react-hot-toast';
 import type { Order } from '@/types';
 
 const STATUS_COLORS: Record<string,string> = {
-  pending:'badge-yellow', confirmed:'badge-blue', processing:'badge-blue',
+  pending:'badge-yellow', confirmed:'badge-blue', processing:'badge-blue', packed:'badge-blue',
   shipped:'badge-blue', out_for_delivery:'badge-orange', delivered:'badge-green',
   cancelled:'badge-red', return_requested:'badge-orange', return_approved:'badge-blue',
   return_picked_up:'badge-blue', returned:'badge-gray', refunded:'badge-green',
@@ -75,6 +75,10 @@ export default function AdminOrdersPage() {
   const statusOptions = (cur: string) => ORDER_STATUSES.filter(x => x.value === cur || nextSteps(cur).includes(x.value));
   const updateStatus = async (orderId: string, newStatus: string) => {
     if (newStatus === 'shipped') { window.location.href = `/admin/orders/${orderId}`; return; }
+    const cur = orders.find(o => o.id === orderId)?.status || '';
+    const mv = describeMove(cur, newStatus);
+    if (mv.kind === 'backward' && !confirm(`Move back to "${getStatusLabel(newStatus)}"? This is a correction: the customer is NOT messaged.`)) return;
+    if (mv.skipped.length && !confirm(`Jump to "${getStatusLabel(newStatus)}" and skip ${mv.skipped.map(getStatusLabel).join(', ')}? The customer gets one message for the final status.`)) return;
     setUpdatingId(orderId);
     try {
       const res = await fetch(`/api/orders/${orderId}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ status: newStatus }) });

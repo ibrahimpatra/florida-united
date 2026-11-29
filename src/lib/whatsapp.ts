@@ -119,7 +119,9 @@ export async function sendWhatsAppStatusUpdate(order: Order, newStatus: string):
   const STATUS_MESSAGES: Record<string, { emoji?: string; line: string }> = {
     confirmed:   { line: 'Your order has been confirmed and is being prepared.' },
     processing:  { line: 'We\'re now processing and packing your order.' },
+    packed:      { line: 'Your order is packed and ready for delivery.' },
     shipped:     { line: 'Your order is on its way!' },
+    out_for_delivery: { line: 'Your order is out for delivery and will reach you today.' },
     delivered:   { line: 'Your order has been delivered. Enjoy!' },
     cancelled:   { line: 'Your order has been cancelled.' },
     refunded:    { line: 'Your refund has been processed.' },

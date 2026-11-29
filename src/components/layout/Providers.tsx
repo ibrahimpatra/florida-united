@@ -5,6 +5,7 @@ import { LanguageProvider } from '@/contexts/LanguageContext';
 import { PopupManager } from './PopupManager';
 import { BusyProvider } from './BusyLayer';
 import { RecentSync } from './RecentSync';
+import { CartSync } from './CartSync';
 import { MobileNav } from './MobileNav';
 import { ImageGuard } from './ImageGuard';
 
@@ -16,6 +17,7 @@ export function Providers({ children }: { children: ReactNode }) {
         {children}
         <PopupManager />
         <RecentSync />
+        <CartSync />
         <MobileNav />
         <ImageGuard />
         </BusyProvider>

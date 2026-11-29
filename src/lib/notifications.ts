@@ -69,6 +69,7 @@ export async function markAllRead(uid: string, scope: 'me' | 'admin') {
 const ST: Record<string, [string, string]> = {
   confirmed: ['has been confirmed', 'تم تأكيد طلبك'],
   processing: ['is being prepared', 'قيد التجهيز'],
+  packed: ['is packed and ready for delivery', 'تم تجهيز طلبك وهو جاهز للتوصيل'],
   shipped: ['is on its way', 'تم شحن طلبك وهو في الطريق'],
   out_for_delivery: ['is out for delivery', 'طلبك خرج للتوصيل'],
   delivered: ['was delivered', 'تم تسليم طلبك'],
