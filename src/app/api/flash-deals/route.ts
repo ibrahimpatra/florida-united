@@ -1,3 +1,4 @@
+import { dealRuleError } from '@/lib/pricing';
 import { withLog } from '@/lib/logger';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
@@ -19,8 +20,7 @@ async function __POST(req: NextRequest) {
   try {
     const b = await req.json();
     if (!String(b.title || '').trim()) return NextResponse.json({ error: 'Title is required.' }, { status: 400 });
-    if (!(Number(b.discountValue) > 0) && b.type !== 'bogo' && b.type !== 'bundle') return NextResponse.json({ error: 'Discount value must be greater than 0.' }, { status: 400 });
-    if (b.type === 'percentage' && Number(b.discountValue) > 100) return NextResponse.json({ error: 'A percentage discount cannot exceed 100.' }, { status: 400 });
+    const ruleErr = dealRuleError(b); if (ruleErr) return NextResponse.json({ error: ruleErr }, { status: 400 });
     if (!b.startAt || !b.endAt || new Date(b.endAt) <= new Date(b.startAt)) return NextResponse.json({ error: 'The end time must be after the start time.' }, { status: 400 });
     const id = await adminCreateFlashDeal(b);
     return NextResponse.json({ success: true, id });

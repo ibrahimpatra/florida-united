@@ -18,7 +18,7 @@ export function useDeals(): DealLike[] {
   return d;
 }
 
-export interface DealLine { item: CartItem; unitPrice: number; total: number; listTotal: number; saving: number; dealTitle?: string; dealTitleAr?: string }
+export interface DealLine { item: CartItem; unitPrice: number; total: number; listTotal: number; saving: number; dealTitle?: string; dealTitleAr?: string; dealId?: string }
 
 /**
  * Prices cart items with the SAME pure function the server uses at checkout, so the cart can never promise
@@ -35,7 +35,7 @@ export function useDealPricing(items: CartItem[]) {
     const r = applyFlashDeals<PricedLine>(base, deals);
     const lines: DealLine[] = r.lines.map((l, k) => ({
       item: items[k], unitPrice: l.price, total: l.total, listTotal: round3(items[k].price * items[k].quantity),
-      saving: l.dealSaving || 0, dealTitle: l.dealTitle, dealTitleAr: l.dealTitleAr,
+      saving: l.dealSaving || 0, dealTitle: l.dealTitle, dealTitleAr: l.dealTitleAr, dealId: l.dealId,
     }));
     return { lines, subtotal: round3(lines.reduce((s, l) => s + l.total, 0)), saving: r.totalSaving };
   }, [items, deals]);

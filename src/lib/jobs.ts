@@ -9,11 +9,13 @@ import { reportIssue } from './issues';
  * and automatically while the Jobs page is open.
  */
 import { getAdminDb } from './firebase-admin';
+import { cfgMemo, dropCfg } from './memo';
+import { FieldPath } from 'firebase-admin/firestore';
 import { aiConfigured, explainAi } from './ai';
 import { writeProductCopy } from './product-copy';
 import { SPECS, missingFields, fillEntity } from './entity-fill';
 
-export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'paused';
 export interface Job { id: string; type: 'seo' | 'fill' | 'images'; collection?: string; status: JobStatus; productId: string; productName: string; attempts: number; error?: string; result?: any; provider?: string; createdAt: string; updatedAt: string }
 
 const COL = 'jobs';
@@ -81,13 +83,20 @@ export async function enqueueFill(collection: string, entityId: string): Promise
   } catch (e) { reportIssue('job enqueue', e); /* a background job must never break a save */ }
 }
 
+/** Global switch (config/jobs.paused): while on, nothing starts by itself (after a save, the cron, the Jobs page). "Run now" on one job still works. One small read, remembered for 20 seconds. */
+export async function jobsPaused(): Promise<boolean> {
+  const db = getAdminDb();
+  return cfgMemo(db, 'jobs-paused', 20_000, async () => !!((await db.collection('config').doc('jobs').get()).data() as any)?.paused);
+}
+export async function setJobsPaused(paused: boolean) { await getAdminDb().collection('config').doc('jobs').set({ paused, updatedAt: new Date().toISOString() }, { merge: true }); dropCfg(); }
+
 /** Runs one job. Safe to call twice: the status check inside a transaction lets only one runner start it. */
 /** Queues "copy this product's linked pictures onto our storage" jobs (one per product; no AI involved). */
 export async function enqueueImageCopies(productIds: string[]): Promise<number> {
-  const db = getAdminDb(); const iso = new Date().toISOString(); const ids = [...new Set(productIds)];
+  const db = getAdminDb(); const base = Date.now(); const iso = new Date(base).toISOString(); const ids = [...new Set(productIds)];
   for (let i = 0; i < ids.length; i += 400) {
     const batch = db.batch();
-    ids.slice(i, i + 400).forEach(id => batch.set(db.collection(COL).doc(`images_${id}`), { type: 'images', status: 'queued', productId: id, productName: '', attempts: 0, error: '', createdAt: iso, updatedAt: iso }));
+    ids.slice(i, i + 400).forEach((id, k) => batch.set(db.collection(COL).doc(`images_${id}`), { type: 'images', status: 'queued', productId: id, productName: '', attempts: 0, error: '', createdAt: iso, updatedAt: new Date(base + i + k).toISOString() }));
     await batch.commit();
   }
   return ids.length;
@@ -101,13 +110,14 @@ async function announceTouched() {
   try { (await import('./firestore-admin')).invalidateProductCache?.(false, { ids }); } catch { /* refreshes on its own */ }
 }
 
-export async function runJob(id: string): Promise<Job | null> {
+export async function runJob(id: string, opts: { force?: boolean } = {}): Promise<Job | null> {
+  if (!opts.force && await jobsPaused().catch(() => false)) return null;   // paused: it stays waiting
   const db = getAdminDb(); const ref = db.collection(COL).doc(id);
   const claimed = await db.runTransaction(async (tx: any) => {
     const s = await tx.get(ref); if (!s.exists) return null;
     const j: any = s.data();
     const stale = j.status === 'running' && Date.now() - new Date(j.updatedAt).getTime() > STALE_RUNNING_MS;
-    if (j.status !== 'queued' && !stale) return null;
+    if (j.status !== 'queued' && !stale && !(opts.force && j.status === 'paused')) return null;
     tx.update(ref, { status: 'running', attempts: (j.attempts || 0) + 1, updatedAt: new Date().toISOString() });
     return j;
   });
@@ -175,6 +185,46 @@ export async function runJob(id: string): Promise<Job | null> {
   return null;
 }
 
+/** One page of jobs. No status: newest first by updatedAt. With a status: by id (no extra index needed). `after` is the cursor the previous page returned. */
+export async function listJobsPage(opts: { status?: string; after?: string; limit?: number } = {}): Promise<{ jobs: Job[]; next: string | null }> {
+  const size = Math.min(Math.max(Number(opts.limit) || 20, 1), 50);
+  let q: any = getAdminDb().collection(COL);
+  const byStatus = !!opts.status && opts.status !== 'all';
+  if (byStatus) { q = q.where('status', '==', opts.status).orderBy(FieldPath.documentId()); if (opts.after) q = q.startAfter(opts.after); }
+  else { q = q.orderBy('updatedAt', 'desc'); if (opts.after) q = q.startAfter(opts.after); }
+  const snap = await q.limit(size + 1).get();
+  const rows = snap.docs.map((d: any) => ({ id: d.id, ...d.data() } as Job));
+  const more = rows.length > size; const jobs = rows.slice(0, size);
+  const last: any = jobs[jobs.length - 1];
+  return { jobs, next: more && last ? (byStatus ? last.id : String(last.updatedAt)) : null };
+}
+export async function jobCounts(): Promise<Record<string, number>> {
+  const col = getAdminDb().collection(COL); const out: Record<string, number> = {};
+  await Promise.all((['queued', 'running', 'paused', 'done', 'failed'] as const).map(async s => {
+    try { out[s] = (await col.where('status', '==', s).count().get()).data().count; } catch { out[s] = 0; }
+  }));
+  return out;
+}
+/** Pause one job (or every waiting one) / put them back in the queue. Paused jobs are skipped by every runner. */
+export async function pauseJobs(id?: string): Promise<number> { return moveJobs('queued', 'paused', id); }
+export async function resumeJobs(id?: string): Promise<number> { return moveJobs('paused', 'queued', id); }
+async function moveJobs(from: JobStatus, to: JobStatus, id?: string): Promise<number> {
+  const db = getAdminDb(); const iso = new Date().toISOString();
+  if (id) { const ref = db.collection(COL).doc(id); const s = await ref.get(); if (!s.exists || (s.data() as any).status !== from) return 0; await ref.update({ status: to, updatedAt: iso }); return 1; }
+  const snap = await db.collection(COL).where('status', '==', from).limit(400).get();
+  if (!snap.docs.length) return 0;
+  const batch = db.batch(); snap.docs.forEach((d: any) => batch.update(d.ref, { status: to, updatedAt: iso })); await batch.commit();
+  return snap.docs.length;
+}
+/** Urgent: run this one job right now, whatever its state (waiting, paused, failed, done) and even while everything is paused. */
+export async function runNow(id: string): Promise<Job | null> {
+  const ref = getAdminDb().collection(COL).doc(id); const s = await ref.get(); if (!s.exists) return null;
+  if ((s.data() as any).status !== 'running') await ref.update({ status: 'queued', attempts: 0, error: '', updatedAt: new Date().toISOString() });
+  await runJob(id, { force: true });
+  await announceTouched();
+  return (await ref.get()).data() as any;
+}
+
 export async function listJobs(limit = 40): Promise<Job[]> {
   // newest first and capped: the page must never read the whole job history (hundreds of documents) every time it refreshes
   const snap = await getAdminDb().collection(COL).orderBy('updatedAt', 'desc').limit(limit).get();
@@ -182,7 +232,8 @@ export async function listJobs(limit = 40): Promise<Job[]> {
 }
 
 /** Runs queued jobs one after another until the time budget is used. Returns how many were processed. */
-export async function runQueued(budgetMs = 40_000): Promise<{ ran: number; left: number }> {
+export async function runQueued(budgetMs = 40_000): Promise<{ ran: number; left: number; paused?: boolean }> {
+  if (await jobsPaused().catch(() => false)) return { ran: 0, left: 0, paused: true };
   const t0 = Date.now(); let ran = 0;
   // read only the waiting jobs (and stuck ones), not the whole job history: this runs every few minutes, so reads matter
   const col = getAdminDb().collection(COL);

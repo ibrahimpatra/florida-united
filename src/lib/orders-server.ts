@@ -11,6 +11,7 @@
  *    transaction; on collision a new number is drawn.
  *  - Cancel restores stock + rollups exactly once (already-cancelled is a no-op).
  */
+import { MAX_QTY_PER_ITEM } from './limits';
 import { cfgMemo } from './memo';
 import { catalogChanged } from './catalog-sync';
 import { loadLoyaltySettings } from './loyalty';
@@ -62,6 +63,7 @@ async function loadShippingSettingsFresh(db: Firestore): Promise<{ zones: ZoneLi
       codEnabled: ship.codEnabled !== false && store.codEnabled !== false,
       codFee: num(ship.codFee, store.codFee) ?? 0,
       returnWindowDays: num(store.defaultReturnDays),
+      bulkOrderEnabled: store.bulkOrderEnabled === true,
     },
   };
 }
@@ -104,6 +106,7 @@ async function resolveBaseLines(db: Firestore, raw: RawItem[], cached = false): 
   const wanted = raw.map(r => {
     const q = Number(r.quantity);
     if (!r.productId || !Number.isInteger(q) || q < 1 || q > 999) throw new OrderError(400, 'Invalid item quantity in cart.');
+    if (q > MAX_QTY_PER_ITEM) throw new OrderError(400, `You can order at most ${MAX_QTY_PER_ITEM} of one item online. For bigger orders please contact us on WhatsApp.`);
     return { productId: String(r.productId), quantity: q, variantId: r.variantId, variantName: r.variantName };
   });
 

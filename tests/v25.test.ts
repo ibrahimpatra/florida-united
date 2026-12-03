@@ -57,8 +57,8 @@ test('shoppers never get the real stock number; cart ignores sold-out lines', as
   useCartStore.setState({ items: [{ ...base, id: '1', productId: 'p1', quantity: 15, stock: 999 }, { ...base, id: '2', productId: 'p2', quantity: 2, stock: 5 }] as any });
   useCartStore.getState().applyStock(m);
   const st = useCartStore.getState();
-  assert.equal(st.items[0].quantity, 15); assert.equal(st.items[1].unavailable, true);
-  assert.equal(st.getCount(), 15); assert.equal(st.getSubtotal(), 30);
+  assert.equal(st.items[0].quantity, 10); assert.equal(st.items[1].unavailable, true);   // 15 in the cart is brought down to the 10-per-item limit
+  assert.equal(st.getCount(), 10); assert.equal(st.getSubtotal(), 20);
 });
 
 import { findNav, visibleGroups } from '../src/lib/admin-nav';

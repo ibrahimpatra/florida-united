@@ -70,7 +70,7 @@ class FakeQuery {
   limit(n: number) { return this.copy({ n }); }
   offset(n: number) { return this.copy({ skip: n }); }
   startAfter(v: any) { return this.copy({ after: v }); }
-  orderBy(f: string, dir: 'asc' | 'desc' = 'asc') { return this.copy({ ord: [f, dir] }); }
+  orderBy(f: any, dir: 'asc' | 'desc' = 'asc') { return this.copy({ ord: [String(f), dir] }); }
   count() { return { get: async () => { const n = (await this.get()).size; return { data: () => ({ count: n }) }; } }; }
   select(..._f: string[]) { return this; }
   async get() {
@@ -80,8 +80,8 @@ class FakeQuery {
       const x = norm(val(id, d, f));
       return op === 'array-contains' ? Array.isArray(d[f]) && d[f].includes(v) : op === '==' ? x === v : x === undefined ? false : op === '>=' ? x >= v : op === '<=' ? x <= v : op === '<' ? x < v : x > v;
     }));
-    if (this.ord) { const [f, dir] = this.ord; rows = rows.sort((a, b) => (a[1][f] > b[1][f] ? 1 : a[1][f] < b[1][f] ? -1 : 0) * (dir === 'desc' ? -1 : 1)); }
-    if (this.after !== undefined && this.ord) { const [f, dir] = this.ord; const a = norm(this.after); rows = rows.filter(([, d]) => (dir === 'desc' ? norm(d[f]) < a : norm(d[f]) > a)); }
+    if (this.ord) { const [f, dir] = this.ord; rows = rows.sort((a, b) => (val(a[0], a[1], f) > val(b[0], b[1], f) ? 1 : val(a[0], a[1], f) < val(b[0], b[1], f) ? -1 : 0) * (dir === 'desc' ? -1 : 1)); }
+    if (this.after !== undefined && this.ord) { const [f, dir] = this.ord; const a = norm(this.after); rows = rows.filter(([id, d]) => (dir === 'desc' ? norm(val(id, d, f)) < a : norm(val(id, d, f)) > a)); }
     ((this as any).reads ??= []); (this.db as any).readCount = ((this.db as any).readCount || 0) + Math.min(rows.length - this.skip < 0 ? 0 : rows.length, this.skip + this.n);
     const docs = rows.slice(this.skip, this.skip + this.n)
       .map(([id]) => new FakeSnap(new FakeRef(this.db, this.c, id), this.db.read(this.c, id)));

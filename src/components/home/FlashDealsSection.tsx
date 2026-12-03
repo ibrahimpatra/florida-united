@@ -1,4 +1,5 @@
 'use client';
+import { dealRuleText } from '@/lib/pricing';
 import { useEffect, useState } from 'react';
 import Link from '@/components/ui/LocLink';
 import { ArrowRight, Timer, Percent, Gift, Tag, Sparkles } from 'lucide-react';
@@ -38,9 +39,11 @@ function Countdown({ endAt }: { endAt: string }) {
 function bigText(deal: FlashDeal, t: (k: string, v?: any) => string) {
   if (deal.type === 'percentage') return { num: `${deal.discountValue}%`, sub: t('c2_deal.off') };
   if (deal.type === 'fixed') return { num: formatPrice(deal.discountValue), sub: t('c2_deal.offFixed') };
+  if (deal.type === 'bxgy') return { num: `${Number((deal as any).buyQty) || 1}+${Number((deal as any).getQty) || 1}`, sub: dealRuleText(deal as any, document.documentElement.lang === 'ar') };
+  if (deal.type === 'tier') return { num: `${deal.discountValue}%`, sub: dealRuleText(deal as any, document.documentElement.lang === 'ar') };
   return { num: t('c2_deal.bogoBig'), sub: t('c2_deal.bogoSub') };
 }
-const Icon = (d: FlashDeal) => (d.type === 'percentage' ? Percent : d.type === 'bogo' ? Gift : Tag);
+const Icon = (d: FlashDeal) => (d.type === 'percentage' ? Percent : d.type === 'bogo' || d.type === 'bxgy' ? Gift : d.type === 'tier' ? Percent : Tag);
 
 // /deals lists the products each live deal covers (product pages are addressed by slug, not by the ids stored on a deal)
 function target(deal: FlashDeal) { return `/deals?deal=${encodeURIComponent(deal.id)}`; }

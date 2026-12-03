@@ -63,13 +63,13 @@ export function DealsHero() {
   const chips = [freeShippingThreshold ? t('c1_page.dealsShip', { amount: formatPrice(freeShippingThreshold) }) : '', t('c1_page.dealsRet'), t('c1_page.dealsQ')].filter(Boolean);
   return (
     <div className="container-custom pt-3 md:pt-6">
-      <div className="rounded-3xl md:rounded-[2rem] bg-gradient-to-br from-brand-800 to-brand-600 text-white py-10 md:py-14 px-5 text-center shadow-card">
-        <h1 className="text-3xl md:text-4xl font-black font-display mb-2">{t('c1_page.dealsTitle')}</h1>
+      <div className="relative overflow-hidden rounded-3xl md:rounded-[2rem] bg-gradient-to-br from-brand-900 to-brand-700 text-white py-12 md:py-16 px-5 text-center shadow-card"><div className="hero-art" aria-hidden="true"><span className="aurora a1" /><span className="aurora a2" /></div><div className="relative">
+        <h1 className="text-4xl md:text-5xl font-black font-display mb-2 tracking-tight">{t('c1_page.dealsTitle')}</h1>
         <p className="text-brand-100 text-lg mb-6">{t('c1_page.dealsSub')}</p>
         <div className="flex flex-wrap justify-center gap-3 text-sm">
-          {chips.map(b => <span key={b} className="flex items-center gap-1.5 bg-white/20 px-4 py-2 rounded-full font-medium"><Check className="w-4 h-4" />{b}</span>)}
+          {chips.map(b => <span key={b} className="flex items-center gap-1.5 bg-white/12 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full font-semibold"><Check className="w-4 h-4" />{b}</span>)}
         </div>
-      </div>
+      </div></div>
     </div>
   );
 }

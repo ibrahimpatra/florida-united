@@ -1,4 +1,5 @@
 'use client';
+import { toCartItem } from '@/lib/cart-item';
 import { useEffect, useRef, useState } from 'react';
 import Link from '@/components/ui/LocLink';
 import { usePathname } from 'next/navigation';
@@ -6,6 +7,11 @@ import { useSession } from 'next-auth/react';
 import { X, Gift } from 'lucide-react';
 import { stripAr } from '@/lib/locale-path';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useViewingStore } from '@/store/viewingStore';
+import { useCartStore } from '@/store/cartStore';
+import { cachedJson } from '@/lib/client-cache';
+import { popupMatches } from '@/lib/popup-match';
+import { formatPrice } from '@/lib/utils';
 
 type P = Record<string, any>;
 const NEVER = /^\/(admin|checkout|auth|account|api)/;
@@ -33,7 +39,7 @@ export function alreadySeen(p: P, now = Date.now()): boolean {
 const markSeen = (p: P) => { const now = String(Date.now()); store('local')?.setItem(`popup_${p.id}`, now); store('session')?.setItem(`popup_${p.id}`, now); };
 
 /** The visible card. Used on the storefront and as the live preview in Admin > Popups. */
-export function PopupCard({ p, lang, onClose, onClick, preview }: { p: P; lang: 'en' | 'ar'; onClose?: () => void; onClick?: () => void; preview?: boolean }) {
+export function PopupCard({ p, lang, onClose, onClick, preview, featured, onAdd }: { p: P; lang: 'en' | 'ar'; onClose?: () => void; onClick?: () => void; preview?: boolean; featured?: P | null; onAdd?: () => void }) {
   const ar = lang === 'ar';
   const title = (ar && p.titleAr) || p.title || 'Your headline';
   const body = (ar && p.bodyAr) || p.body;
@@ -54,6 +60,13 @@ export function PopupCard({ p, lang, onClose, onClick, preview }: { p: P; lang: 
         <h2 className={`font-display font-bold ${bar ? 'text-base' : 'text-xl'}`}>{title}</h2>
         {body && <p className={`mt-1 text-sm ${soft}`}>{body}</p>}
       </div>
+      {featured && (
+        <div className={`${bar ? '' : 'mt-4'} flex items-center gap-3 rounded-xl bg-black/5 p-2 text-start`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {featured.images?.[0] && <img src={featured.images[0]} alt="" className="h-14 w-14 rounded-lg object-cover bg-white" />}
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{(ar && featured.nameAr) || featured.name}</p><p className="text-sm font-bold">{formatPrice(featured.price)}</p></div>
+          {!preview && onAdd && <button onClick={onAdd} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold ${btn}`}>{ar ? 'أضف للسلة' : 'Add to cart'}</button>}
+        </div>)}
       {p.couponCode && <div className={`${bar ? '' : 'mt-4'} inline-block rounded-xl border-2 border-dashed px-4 py-2 font-mono font-bold tracking-widest ${codeTone}`}>{p.couponCode}</div>}
       {cta && (preview || !p.ctaLink
         ? <div className={`${bar ? '' : 'mt-4'} inline-block rounded-xl px-5 py-2.5 text-sm font-semibold ${btn}`}>{cta}</div>
@@ -70,11 +83,14 @@ export function PopupManager() {
   const [popups, setPopups] = useState<P[]>([]);
   const [shown, setShown] = useState<P | null>(null);
   const fired = useRef(false);
+  const viewing = useViewingStore(s => s.product);
+  const addItem = useCartStore(s => s.addItem);
+  const [featured, setFeatured] = useState<P | null>(null);
 
   useEffect(() => {
     if (NEVER.test(stripAr(path))) return;
     let dead = false;
-    fetch('/api/popups').then(r => r.json()).then(d => { if (!dead && Array.isArray(d)) setPopups(d); }).catch(() => {});
+    cachedJson('/api/popups', { ttlMs: 2 * 60_000 }).then((d: any) => { if (!dead && Array.isArray(d)) setPopups(d); }).catch(() => {});
     return () => { dead = true; };
   }, [path]);
 
@@ -82,10 +98,10 @@ export function PopupManager() {
     setShown(null); fired.current = false;
     if (NEVER.test(stripAr(path)) || status === 'loading' || !popups.length) return;
     const key = pageKey(path);
-    const p = popups.find(x =>
-      (!x.pages?.length || x.pages.includes(key)) && (x.pages?.length || key !== 'other' || true) &&
-      (x.audience === 'everyone' || (x.audience === 'guests' && status === 'unauthenticated') || (x.audience === 'customers' && status === 'authenticated')) &&
-      !alreadySeen(x));
+    const ctx = { page: key, auth: (status === 'authenticated' ? 'customer' : 'guest') as 'guest' | 'customer', productId: viewing?.id, categoryId: viewing?.categoryId };
+    // a product page needs to know which product it is before targeted popups can be judged: wait for it
+    if (key === 'product' && !viewing && popups.some(x => x.productIds?.length || x.categoryIds?.length)) return;
+    const p = popups.find(x => popupMatches(x, ctx) && !alreadySeen(x));
     if (!p) return;
     const show = () => { if (fired.current) return; fired.current = true; markSeen(p); setShown(p); fetch(`/api/popups/${p.id}/event`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'view' }) }).catch(() => {}); };
     const cleanups: (() => void)[] = [];
@@ -100,12 +116,26 @@ export function PopupManager() {
       if (window.matchMedia('(pointer: coarse)').matches) { const id = setTimeout(show, 25000); cleanups.push(() => clearTimeout(id)); }
     }
     return () => cleanups.forEach(c => c());
-  }, [popups, path, status]);
+  }, [popups, path, status, viewing]);
+
+  // the companion product shown inside the popup (from the shared product list on the server: no database read)
+  useEffect(() => {
+    setFeatured(null);
+    const id = shown?.featuredProductId; if (!id) return; let dead = false;
+    cachedJson(`/api/products/by-ids?ids=${encodeURIComponent(id)}`, { ttlMs: 5 * 60_000 }).then((d: any) => { const p = d?.items?.[0]; if (!dead && p && p.stock > 0) setFeatured(p); }).catch(() => {});
+    return () => { dead = true; };
+  }, [shown]);
+  const addFeatured = () => {
+    const p = featured; if (!p) return;
+    addItem(toCartItem(p));
+    fetch(`/api/popups/${shown!.id}/event`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'click' }) }).catch(() => {});
+    setShown(null);
+  };
 
   if (!shown) return null;
   const close = () => setShown(null);
   const click = () => { fetch(`/api/popups/${shown.id}/event`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'click' }) }).catch(() => {}); close(); };
-  const card = <PopupCard p={shown} lang={isArabic ? 'ar' : 'en'} onClose={close} onClick={click} />;
+  const card = <PopupCard p={shown} lang={isArabic ? 'ar' : 'en'} onClose={close} onClick={click} featured={featured} onAdd={addFeatured} />;
   if (shown.layout === 'bar') return <div className="fixed inset-x-3 bottom-3 z-[120] mx-auto max-w-3xl" role="dialog" aria-label={shown.title}>{card}</div>;
   if (shown.layout === 'corner') return <div className="fixed bottom-3 end-3 z-[120] w-[calc(100%-1.5rem)] max-w-xs" role="dialog" aria-label={shown.title}>{card}</div>;
   return <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={shown.title} onClick={close}><div className="w-full max-w-sm" onClick={e => e.stopPropagation()}>{card}</div></div>;

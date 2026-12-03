@@ -26,7 +26,7 @@ const toLocal = (iso?: string) => { if (!iso) return ''; const d = new Date(iso)
 const fromLocal = (v: string) => (v ? new Date(v).toISOString() : '');
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-const offerText = (d: Deal) => d.type === 'bogo' ? 'Buy 1 get 1 free' : d.type === 'fixed' ? `${formatPrice(Number(d.discountValue) || 0)} off each` : `${Number(d.discountValue) || 0}% off`;
+const offerText = (d: Deal) => d.type === 'bogo' ? 'Buy 1 get 1 free' : d.type === 'bxgy' ? `Buy ${Number((d as any).buyQty) || 1} get ${Number((d as any).getQty) || 1} free` : d.type === 'tier' ? `Buy ${Number((d as any).minQty) || 2}+, ${Number(d.discountValue) || 0}% off` : d.type === 'fixed' ? `${formatPrice(Number(d.discountValue) || 0)} off each` : `${Number(d.discountValue) || 0}% off`;
 const status = (d: Deal) => { const n = Date.now(), s = +new Date(d.startAt || 0), e = +new Date(d.endAt || 0); return !d.isActive ? 'off' : e < n ? 'ended' : s > n ? 'soon' : 'live'; };
 const BADGE: Record<string, string> = { live: 'bg-green-100 text-green-800', soon: 'bg-blue-100 text-blue-800', ended: 'bg-gray-100 text-gray-600', off: 'bg-amber-100 text-amber-800' };
 const LABEL: Record<string, string> = { live: 'Live now', soon: 'Scheduled', ended: 'Ended', off: 'Switched off' };
@@ -52,8 +52,10 @@ export default function AdminFlashDealsPage() {
   const save = async () => {
     const f = form!;
     if (!String(f.title || '').trim()) return toast.error('Give the deal a name.');
-    if (f.type !== 'bogo' && !(Number(f.discountValue) > 0)) return toast.error('Enter how much the discount is.');
-    if (f.type === 'percentage' && Number(f.discountValue) > 100) return toast.error('A percentage cannot be more than 100.');
+    if (f.type === 'bxgy' && !(Number((f as any).buyQty) >= 1 && Number((f as any).getQty) >= 1)) return toast.error('Enter how many to buy and how many are free.');
+    if (f.type === 'tier' && !(Number((f as any).minQty) >= 2)) return toast.error('Enter how many units unlock the discount (2 or more).');
+    if (f.type !== 'bogo' && f.type !== 'bxgy' && !(Number(f.discountValue) > 0)) return toast.error('Enter how much the discount is.');
+    if ((f.type === 'percentage' || f.type === 'tier') && Number(f.discountValue) > 100) return toast.error('A percentage cannot be more than 100.');
     if (f.scope === 'category' && !(f.categoryIds || []).length) return toast.error('Pick at least one category.');
     if (f.scope === 'products' && !(f.productIds || []).length) return toast.error('Pick at least one product.');
     if (!f.startAt || !f.endAt || +new Date(f.endAt) <= +new Date(f.startAt)) return toast.error('The end must be after the start.');
@@ -168,20 +170,33 @@ export default function AdminFlashDealsPage() {
               {/* 2 */}
               <section>
                 <h3 className="font-bold text-gray-900 mb-3">2. What does the customer get?</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {([['percentage', 'Percent off', Percent], ['fixed', 'KD off each', Banknote], ['bogo', 'Buy 1 get 1 free', Gift]] as const).map(([v, label, Icon]) => (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {([['percentage', 'Percent off', Percent], ['fixed', 'KD off each', Banknote], ['bogo', 'Buy 1 get 1 free', Gift], ['bxgy', 'Buy X get Y free', Gift], ['tier', 'Buy more, save more', Percent]] as const).map(([v, label, Icon]) => (
                     <button key={v} type="button" onClick={() => set({ type: v })}
                       className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border-2 text-xs sm:text-sm font-semibold ${form.type === v ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
                       <Icon className="w-5 h-5" />{label}
                     </button>
                   ))}
                 </div>
-                {form.type !== 'bogo' ? (
+                {form.type === 'bogo' ? <p className="mt-3 text-sm text-gray-500">Every second unit of the same product is free.</p>
+                : form.type === 'bxgy' ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-600">
+                    Buy <NumberInput type="number" min={1} value={(form as any).buyQty ?? ''} onChange={e => set({ buyQty: Number(e.target.value) } as any)} className="input-field w-20" />
+                    get <NumberInput type="number" min={1} value={(form as any).getQty ?? ''} onChange={e => set({ getQty: Number(e.target.value) } as any)} className="input-field w-20" /> free
+                    <span className="basis-full text-xs font-normal text-gray-500">Same product. Example: buy 2 get 1 free means every 3rd unit is free (3 units pay for 2, 6 units pay for 4).</span>
+                  </div>
+                ) : form.type === 'tier' ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-600">
+                    Buy <NumberInput type="number" min={2} value={(form as any).minQty ?? ''} onChange={e => set({ minQty: Number(e.target.value) } as any)} className="input-field w-20" /> or more, get
+                    <NumberInput type="number" min={1} max={100} value={form.discountValue ?? ''} onChange={e => set({ discountValue: Number(e.target.value) })} className="input-field w-24" /> % off every unit
+                    <span className="basis-full text-xs font-normal text-gray-500">For several levels (3+ gets 10%, 6+ gets 20%), create one deal per level: the customer automatically gets the best one.</span>
+                  </div>
+                ) : (
                   <div className="mt-3 flex items-center gap-2 max-w-xs">
                     <NumberInput type="number" min={0} step={form.type === 'percentage' ? 1 : 0.001} value={form.discountValue ?? ''} onChange={e => set({ discountValue: Number(e.target.value) })} className="input-field" />
                     <span className="text-sm font-semibold text-gray-600 w-12">{form.type === 'percentage' ? '%' : 'KWD'}</span>
                   </div>
-                ) : <p className="mt-3 text-sm text-gray-500">Every second unit of the same product is free.</p>}
+                )}
               </section>
 
               {/* 3 */}

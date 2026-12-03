@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { cachedJson } from '@/lib/client-cache';
 import Link from '@/components/ui/LocLink';
-import { ChevronLeft, ChevronRight, Check, LayoutGrid } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, LayoutGrid, Truck, ShieldCheck, RotateCcw, Wrench } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useStoreSettings } from '@/lib/useStoreSettings';
 import { formatPrice } from '@/lib/utils';
@@ -54,21 +54,22 @@ export function HeroBanner() {
           <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent rtl:bg-gradient-to-l" />
         </>
       )}
-      <div className="relative px-5 sm:px-8 lg:px-12 py-9 md:py-14 lg:py-16 pb-14">
+      {!(slide.image && slide.mode !== 'side') && <div className="hero-art" aria-hidden="true"><span className="aurora a1" /><span className="aurora a2" /><span className="aurora a3" /><span className="hero-ring" /><span className="hero-core"><span><Wrench className="w-14 h-14 text-accent-400 drop-shadow" strokeWidth={1.6} /></span></span></div>}
+      <div className="relative px-5 sm:px-8 lg:px-12 py-10 md:py-16 lg:py-20 pb-14">
         <div className="grid md:grid-cols-2 gap-8 items-center">
           <div key={slide.id} className="animate-fade-in">
             {slide.badge && <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold text-brand-950 bg-accent-500 mb-4">{slide.badge}</span>}
-            <h1 className="text-[1.75rem] md:text-4xl lg:text-5xl font-extrabold text-white leading-[1.15] mb-2 font-display">{slide.title}</h1>
+            <h1 className="text-[2rem] md:text-5xl lg:text-6xl font-black text-white leading-[1.08] tracking-tight mb-3 font-display drop-shadow-sm">{slide.title}</h1>
             {slide.subtitle && <p className="text-white/85 font-medium mb-4 text-base md:text-lg">{slide.subtitle}</p>}
             {slide.description && <p className="text-white/70 text-sm md:text-base mb-5 leading-relaxed max-w-lg">{slide.description}</p>}
             <div className="flex flex-wrap gap-3">
               {slide.cta && <Link href={slide.ctaLink} className="inline-flex items-center gap-2 px-6 py-3 bg-accent-500 text-brand-950 font-bold rounded-full shadow-soft hover:bg-accent-400 active:scale-[0.98] transition">{slide.cta}</Link>}
               {slide.cta2 && <Link href={slide.cta2Link || '/shop'} className="inline-flex items-center gap-2 px-6 py-3 text-white font-semibold rounded-full border border-white/40 hover:bg-white/10 active:scale-[0.98] transition">{slide.cta2}</Link>}
             </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 mt-8 text-brand-100 text-sm">
-              {th ? <span className="flex items-center gap-1.5"><Check className="w-4 h-4" />{t('c1_home.heroShip', { amount: formatPrice(th) })}</span> : null}
-              <span className="flex items-center gap-1.5"><Check className="w-4 h-4" />{t('c1_home.heroReturns')}</span>
-              <span className="flex items-center gap-1.5"><Check className="w-4 h-4" />{t('c1_home.heroSecure')}</span>
+            <div className="flex flex-wrap gap-2 mt-8 text-white text-xs font-semibold">
+              {th ? <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 backdrop-blur-md border border-white/20 px-3 py-1.5"><Truck className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroShip', { amount: formatPrice(th) })}</span> : null}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 backdrop-blur-md border border-white/20 px-3 py-1.5"><RotateCcw className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroReturns')}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 backdrop-blur-md border border-white/20 px-3 py-1.5"><ShieldCheck className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroSecure')}</span>
             </div>
           </div>
 
@@ -79,7 +80,7 @@ export function HeroBanner() {
           )}
           {!slide.image && cats.length > 0 && (
             <div className="hidden md:block">
-              <div className="bg-white/95 backdrop-blur rounded-3xl p-5 shadow-hover">
+              <div className="rounded-3xl p-5 bg-white/90 backdrop-blur-xl border border-white/70 shadow-2xl">
                 <p className="text-brand-900 font-bold mb-2 flex items-center gap-2"><LayoutGrid className="w-4 h-4" />{t('c1_home.browse')}</p>
                 <div className="grid grid-cols-2 gap-x-6">
                   {cats.map(c => (

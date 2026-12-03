@@ -1,14 +1,18 @@
 'use client';
+import { MAX_QTY_PER_ITEM } from '@/lib/limits';
+import { BulkOrderButton } from './BulkOrderButton';
+import { playSound } from '@/lib/sounds';
 import { QtyStepper } from '@/components/cart/QtyStepper';
 import { productLink, shareLink } from '@/lib/site-url';
 import { useState, useEffect } from 'react';
+import { useViewingStore } from '@/store/viewingStore';
 import { ShoppingCart, Heart, Share2, MessageCircle, Star, Truck, Shield, RotateCcw, ChevronRight, Plus, Minus, Check, Package, Ruler } from 'lucide-react';
 import Link from '@/components/ui/LocLink';
 import { returnWindowDays } from '@/lib/returns';
 import { useCartStore } from '@/store/cartStore';
 import { useWishlistStore } from '@/store/wishlistStore';
 import { useDeals } from '@/lib/useDeals';
-import { bestDealFor } from '@/lib/pricing';
+import { bestDealFor, dealKeepsPrice, dealRuleText } from '@/lib/pricing';
 import { formatPrice, calculateDiscount } from '@/lib/utils';
 import { toast } from 'react-hot-toast';
 import { toastAdded } from '@/lib/added-toast';
@@ -29,6 +33,7 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
   const [qty, setQty] = useState(1);
   const addRecent = useRecentStore(st => st.add);
   useEffect(() => { addRecent(product.id); }, [product.id, addRecent]);
+  useEffect(() => { useViewingStore.getState().set({ id: product.id, categoryId: (product as any).categoryId }); return () => useViewingStore.getState().set(null); }, [product.id, (product as any).categoryId]);
   const name = L(product, 'name');
   // No live fetch on every visit: the page is cached and is refreshed by the server when stock changes. The number here is capped (about 10) and never shown.
   const liveStock = product.stock;
@@ -38,6 +43,7 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
   const unitPrice = unit ? unit.price : product.price;
   // stock shown/selectable is in the chosen unit (base stock / units per pack)
   const stock = Math.floor(liveStock / factor);
+  const maxQty = Math.min(stock, MAX_QTY_PER_ITEM);   // at most 10 of one item online; more = bulk order
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<'desc' | 'specs'>('desc');
   const { addItem, updateQuantity } = useCartStore();
@@ -60,6 +66,7 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
       quantity: qty, stock: stock, isReturnable: product.isReturnable,
       freeShipping: product.freeShipping,
     });
+    playSound('add');
     toastAdded(t('c1_pd.addedQty', { qty, name }), { productId: product.id, variantId: unit?.id, before }, { undo: t('smart.undo'), undone: t('smart.undone'), cart: t('smart.viewCart') });
     setTimeout(() => setAdding(false), 800);
   };
@@ -109,9 +116,9 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
 
           {/* Price — KWD */}
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-5">
-            <span className="text-2xl sm:text-3xl font-black text-brand-700 whitespace-nowrap">{formatPrice(dealHit && dealHit.deal.type !== 'bogo' ? dealHit.price : unitPrice)}</span>
-            {dealHit && dealHit.deal.type !== 'bogo' && <span className="text-lg text-gray-400 line-through">{formatPrice(unitPrice)}</span>}
-            {dealHit && <span className="badge-red badge font-bold">{dealHit.deal.type === 'bogo' ? t('c2_deal.bogo') : L(dealHit.deal as any, 'title')}</span>}
+            <span className="text-2xl sm:text-3xl font-black text-brand-700 whitespace-nowrap">{formatPrice(dealHit && !dealKeepsPrice(dealHit.deal) ? dealHit.price : unitPrice)}</span>
+            {dealHit && !dealKeepsPrice(dealHit.deal) && <span className="text-lg text-gray-400 line-through">{formatPrice(unitPrice)}</span>}
+            {dealHit && <span className="badge-red badge font-bold">{dealKeepsPrice(dealHit.deal) ? dealRuleText(dealHit.deal, isArabic) : L(dealHit.deal as any, 'title')}</span>}
             {!unit && !dealHit && product.comparePrice && <span className="text-lg text-gray-400 line-through">{formatPrice(product.comparePrice)}</span>}
             {discount > 0 && <span className="badge-red badge font-bold">{t('c1_pd.save', { n: discount })}</span>}
           </div>
@@ -158,14 +165,14 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
           {/* Qty + Add to cart */}
           {cartLine ? (
             <div className="hidden md:flex items-center justify-center rounded-full border border-brand-100 bg-brand-50 py-2 mb-4">
-              <QtyStepper qty={cartLine.quantity} max={Math.max(stock, 0)} onChange={q => updateQuantity(product.id, q, unitId)} />
+              <QtyStepper qty={cartLine.quantity} max={Math.max(maxQty, 0)} onChange={q => updateQuantity(product.id, q, unitId)} />
             </div>
           ) : (
           <div className="hidden md:flex items-center gap-3 mb-4">
             <div className="flex items-center border border-gray-200 bg-white rounded-full overflow-hidden">
               <button onClick={() => setQty(q => Math.max(1, q - 1))} className="px-3 py-3 hover:bg-gray-50 transition-colors"><Minus className="w-4 h-4" /></button>
               <span className="px-4 py-3 font-bold text-gray-800 min-w-[3rem] text-center">{qty}</span>
-              <button onClick={() => setQty(q => Math.min(stock, q + 1))} disabled={qty >= stock} className="px-3 py-3 hover:bg-gray-50 transition-colors disabled:opacity-40"><Plus className="w-4 h-4" /></button>
+              <button onClick={() => setQty(q => Math.min(maxQty, q + 1))} disabled={qty >= maxQty} className="px-3 py-3 hover:bg-gray-50 transition-colors disabled:opacity-40"><Plus className="w-4 h-4" /></button>
             </div>
             <button onClick={handleAddToCart} disabled={stock === 0 || adding}
               className="flex-1 btn-primary py-3 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -176,35 +183,29 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
           )}
           {/* Phones: the one bottom bar for this page: save, share, WhatsApp and Add to cart with the price */}
           <div className="md:hidden fixed inset-x-3 z-40 no-print" style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
-            <div className="flex items-center gap-1 rounded-full bg-brand-900/95 backdrop-blur-md shadow-float p-1.5">
+            <div className="flex items-center gap-1 rounded-full glass-dark p-1.5">
               <button type="button" onClick={() => toggleItem(product.id)} aria-label={inWishlist ? t('c1_pd.wishlisted') : t('c1_pd.wishlist')}
                 className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition active:scale-90 ${inWishlist ? 'bg-red-500 text-white' : 'bg-white/10 text-white'}`}>
                 <Heart className="w-5 h-5" fill={inWishlist ? 'currentColor' : 'none'} />
               </button>
               <button type="button" onClick={handleShare} aria-label={t('c1_pd.share')} className="shrink-0 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center active:scale-90 transition"><Share2 className="w-5 h-5" /></button>
               <button type="button" onClick={handleWhatsApp} aria-label={t('c1_pd.whatsapp')} className="shrink-0 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center active:scale-90 transition"><MessageCircle className="w-5 h-5" /></button>
-              {/* quantity lives here, not in the page: before adding it picks how many; once in the cart it changes the cart line */}
-              {stock > 0 && (() => {
-                const shown = cartLine ? cartLine.quantity : qty;
-                const set = (n: number) => { if (cartLine) updateQuantity(product.id, n, unitId); else setQty(n); };
-                return (
-                  <div className="shrink-0 flex items-center rounded-full bg-white/10 text-white" role="group" aria-label={t('c1_pd.qty') || 'Quantity'}>
-                    <button type="button" onClick={() => set(Math.max(cartLine ? 0 : 1, shown - 1))} className="w-8 h-10 flex items-center justify-center active:scale-90" aria-label="−"><Minus className="w-4 h-4" /></button>
-                    <span className="min-w-[1.25rem] text-center text-sm font-bold tabular-nums">{shown}</span>
-                    <button type="button" onClick={() => set(Math.min(stock, shown + 1))} disabled={shown >= stock} className="w-8 h-10 flex items-center justify-center active:scale-90 disabled:opacity-40" aria-label="+"><Plus className="w-4 h-4" /></button>
-                  </div>
-                );
-              })()}
-              {cartLine ? (
-                <Link href="/cart" className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 h-10 rounded-full bg-accent-500 text-brand-950 font-bold text-sm whitespace-nowrap px-2"><ShoppingCart className="w-4 h-4" />{t('bnav.cart')}</Link>
+              {/* Not in the cart yet: one big Add to cart button. In the cart: just  -  1  +  (no extra "go to cart" button; the cart is one tap away in the bottom bar). */}
+              {stock > 0 && cartLine ? (
+                <div className="flex-1 min-w-0 flex items-center justify-between rounded-full bg-accent-500 text-brand-950 h-10 px-1" role="group" aria-label={t('c1_pd.qty') || 'Quantity'}>
+                  <button type="button" onClick={() => updateQuantity(product.id, cartLine.quantity - 1, unitId)} className="w-12 h-10 flex items-center justify-center active:scale-90" aria-label="−"><Minus className="w-5 h-5" /></button>
+                  <span className="min-w-[2rem] text-center text-base font-extrabold tabular-nums">{cartLine.quantity}</span>
+                  <button type="button" onClick={() => updateQuantity(product.id, Math.min(maxQty, cartLine.quantity + 1), unitId)} disabled={cartLine.quantity >= maxQty} className="w-12 h-10 flex items-center justify-center active:scale-90 disabled:opacity-40" aria-label="+"><Plus className="w-5 h-5" /></button>
+                </div>
               ) : (
-                <button onClick={handleAddToCart} disabled={stock === 0 || adding} className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-10 rounded-full bg-accent-500 text-brand-950 font-bold text-sm whitespace-nowrap px-2 disabled:opacity-50">
-                  {stock === 0 ? t('c1_pd.oos') : adding ? t('c1_pd.adding') : <><ShoppingCart className="w-4 h-4 shrink-0" /><span className="font-extrabold truncate">{formatPrice((dealHit && dealHit.deal.type !== 'bogo' ? dealHit.price : unitPrice) * qty)}</span></>}
+                <button onClick={handleAddToCart} disabled={stock === 0 || adding} className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-10 rounded-full bg-accent-500 text-brand-950 font-bold text-sm whitespace-nowrap px-2 disabled:opacity-50 active:scale-[0.98] transition">
+                  {stock === 0 ? t('c1_pd.oos') : adding ? t('c1_pd.adding') : <><ShoppingCart className="w-4 h-4 shrink-0" /><span className="font-extrabold truncate">{t('c1_pd.addCart')}</span><span className="opacity-70">·</span><span className="font-extrabold truncate">{formatPrice((dealHit && !dealKeepsPrice(dealHit.deal) ? dealHit.price : unitPrice) * qty)}</span></>}
                 </button>
               )}
             </div>
           </div>
 
+          {stock > 0 && <BulkOrderButton product={product} qty={cartLine?.quantity || qty} atMax={(cartLine?.quantity || qty) >= MAX_QTY_PER_ITEM} />}
           {/* Secondary actions */}
           <div className="hidden md:flex gap-2 mb-6">
             <button onClick={() => toggleItem(product.id)} className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-semibold transition-all ${inWishlist ? 'bg-red-50 border-red-200 text-red-600' : 'border-gray-200 text-gray-600 hover:border-red-200 hover:text-red-500'}`}>

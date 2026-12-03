@@ -21,12 +21,15 @@ export interface Popup {
   trigger: typeof POPUP_TRIGGERS[number]; delaySeconds: number; scrollPercent: number;
   audience: typeof POPUP_AUDIENCES[number]; pages: string[]; frequency: typeof POPUP_FREQUENCIES[number];
   startsAt: string; endsAt: string; views: number; clicks: number;
+  productIds: string[]; categoryIds: string[];   // only on the product pages of these products / categories (empty = any product page)
+  featuredProductId: string;                    // a product shown inside the popup with an Add to cart button (e.g. a charger next to phones)
 }
 
 const str = (v: any, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const pick = <T extends readonly string[]>(v: any, list: T, d: T[number]): T[number] => (list.includes(v) ? v : d);
 const num = (v: any, d: number, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const dateStr = (v: any) => { if (!v) return ''; const t = new Date(v); return isNaN(t.getTime()) ? '' : t.toISOString(); };
+const idList = (v: any, n: number): string[] => (Array.isArray(v) ? [...new Set(v.map((x: any) => str(x, 80)).filter(Boolean))].slice(0, n) : []);
 const linkOk = (v: string) => v === '' || v.startsWith('/') || /^https?:\/\//i.test(v);
 
 /** Cleans admin input into a storable popup. Throws Error(message) for things the admin must fix. Never returns undefined fields. */
@@ -40,6 +43,7 @@ export function sanitizePopup(raw: any): Omit<Popup, 'id' | 'views' | 'clicks'> 
     trigger: pick(o.trigger, POPUP_TRIGGERS, 'delay'), delaySeconds: Math.round(num(o.delaySeconds, 6, 0, 120)), scrollPercent: Math.round(num(o.scrollPercent, 40, 5, 95)),
     audience: pick(o.audience, POPUP_AUDIENCES, 'everyone'), pages: Array.isArray(o.pages) ? o.pages.filter((x: any) => (POPUP_PAGES as readonly string[]).includes(x)) : [],
     frequency: pick(o.frequency, POPUP_FREQUENCIES, 'once'), startsAt: dateStr(o.startsAt), endsAt: dateStr(o.endsAt),
+    productIds: idList(o.productIds, 40), categoryIds: idList(o.categoryIds, 15), featuredProductId: str(o.featuredProductId, 80),
   };
   if (!p.title) throw new Error('Add a headline for the popup.');
   if (!linkOk(p.ctaLink)) throw new Error('The button link must start with / (a page on your site) or https://');
@@ -50,6 +54,8 @@ export function sanitizePopup(raw: any): Omit<Popup, 'id' | 'views' | 'clicks'> 
 
 export const popupIsLive = (p: Pick<Popup, 'isActive' | 'startsAt' | 'endsAt'>, now = new Date()) =>
   p.isActive && (!p.startsAt || new Date(p.startsAt) <= now) && (!p.endsAt || new Date(p.endsAt) > now);
+
+export { popupMatches } from './popup-match';
 
 /** What shoppers receive: no stats, no internal name. */
 export const publicPopup = ({ views, clicks, name, isActive, ...rest }: Popup) => rest;

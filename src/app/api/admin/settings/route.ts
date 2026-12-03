@@ -43,6 +43,7 @@ async function __POST(req: NextRequest) {
       if (!Number.isFinite(n) || n < 0) return NextResponse.json({ error: `"${k}" must be a number of 0 or more.` }, { status: 400 });
       data[k] = n;
     }
+    for (const k of ['bulkOrderEnabled']) if (k in raw) data[k] = raw[k] === true || raw[k] === 'true';
     for (const k of STR) if (k in raw) data[k] = String(raw[k] ?? '').trim();
     if (data.email && !/^\S+@\S+\.\S+$/.test(data.email)) return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
     for (const k of ['brandColor', 'accentColor']) if (k in raw) {

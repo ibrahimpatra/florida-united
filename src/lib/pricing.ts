@@ -85,6 +85,7 @@ export interface ShippingComputation {
 }
 
 export interface ShippingSettings {
+  bulkOrderEnabled?: boolean;   // storefront shows "Contact for bulk order" (Admin > Settings)
   /** Global free-shipping threshold in KWD (0 = always free). undefined = never. */
   freeShippingThreshold?: number;
   defaultShippingCost: number;
@@ -409,8 +410,9 @@ export function matchScore(fields: { name?: string; nameAr?: string; short?: str
 /** Subset of a flashDeals document that pricing needs (dates may be ISO strings, Date or Firestore Timestamps). */
 export interface DealLike {
   id: string; title?: string; titleAr?: string;
-  type: 'percentage' | 'fixed' | 'bogo' | 'bundle';
-  discountValue?: number;
+  /** bogo = buy 1 get 1 free; bxgy = buy `buyQty` get `getQty` of the same product free; tier = `minQty` or more units get `discountValue`% off every unit. */
+  type: 'percentage' | 'fixed' | 'bogo' | 'bxgy' | 'tier' | 'bundle';
+  discountValue?: number; buyQty?: number; getQty?: number; minQty?: number;
   scope: 'all' | 'category' | 'products';
   categoryIds?: string[]; productIds?: string[];
   startAt?: any; endAt?: any; isActive?: boolean; isPinned?: boolean;
@@ -451,6 +453,13 @@ export function priceUnderDeal(d: DealLike, price: number, quantity: number): { 
   if (d.type === 'percentage') { unit = round3(price * (1 - Math.min(100, Math.max(0, Number(d.discountValue) || 0)) / 100)); total = round3(unit * quantity); }
   else if (d.type === 'fixed') { unit = round3(Math.max(0, price - Math.max(0, Number(d.discountValue) || 0))); total = round3(unit * quantity); }
   else if (d.type === 'bogo') { total = round3(price * (quantity - Math.floor(quantity / 2))); }
+  else if (d.type === 'bxgy') {
+    const buy = Math.max(1, Math.floor(Number(d.buyQty) || 1)), get = Math.max(1, Math.floor(Number(d.getQty) || 1));
+    total = round3(price * (quantity - Math.floor(quantity / (buy + get)) * get));
+  }
+  else if (d.type === 'tier') {
+    if (quantity >= Math.max(2, Math.floor(Number(d.minQty) || 2))) { unit = round3(price * (1 - Math.min(100, Math.max(0, Number(d.discountValue) || 0)) / 100)); total = round3(unit * quantity); }
+  }
   return { price: unit, total, saving: round3(list - total) };
 }
 
@@ -482,14 +491,48 @@ export function applyFlashDeals<T extends PricedLine>(lines: T[], deals: DealLik
   return { lines: out, usedDealIds: [...used], totalSaving };
 }
 
+/** Rules that leave the unit price alone (the saving shows at the cart): the card shows a badge instead of a new price. */
+export const dealKeepsPrice = (d: Pick<DealLike, 'type'>) => d.type === 'bogo' || d.type === 'bxgy' || d.type === 'tier';
+/** Units needed before the rule saves anything. */
+export const dealProbeQty = (d: DealLike) => d.type === 'bxgy' ? Math.max(1, Math.floor(Number(d.buyQty) || 1)) + Math.max(1, Math.floor(Number(d.getQty) || 1)) : d.type === 'tier' ? Math.max(2, Math.floor(Number(d.minQty) || 2)) : 2;
+/** Short customer-facing text for a rule, e.g. "Buy 2 get 1 free", "Buy 3+, get 10% off". */
+export function dealRuleText(d: DealLike, ar = false): string {
+  if (d.type === 'bogo') return ar ? 'اشترِ 1 واحصل على الثاني مجاناً' : 'Buy 1 get 1 free';
+  if (d.type === 'bxgy') { const b = Math.max(1, Math.floor(Number(d.buyQty) || 1)), g = Math.max(1, Math.floor(Number(d.getQty) || 1)); return ar ? `اشترِ ${b} واحصل على ${g} مجاناً` : `Buy ${b} get ${g} free`; }
+  if (d.type === 'tier') { const m = Math.max(2, Math.floor(Number(d.minQty) || 2)), v = Number(d.discountValue) || 0; return ar ? `اشترِ ${m}+ واحصل على خصم ${v}%` : `Buy ${m}+, get ${v}% off`; }
+  return '';
+}
+/** Rule fields the admin must fill, or an error message. Shared by the create and update routes. */
+export function dealRuleError(b: any): string | null {
+  const t = b?.type;
+  if (t === 'bxgy' && !(Number(b.buyQty) >= 1 && Number(b.getQty) >= 1)) return 'Enter how many to buy and how many come free.';
+  if (t === 'tier' && !(Number(b.minQty) >= 2)) return 'Enter the number of units that unlocks the discount (2 or more).';
+  if ((t === 'tier' || t === 'percentage') && Number(b.discountValue) > 100) return 'A percentage discount cannot exceed 100.';
+  if (t !== 'bogo' && t !== 'bxgy' && t !== 'bundle' && !(Number(b.discountValue) > 0)) return 'Discount value must be greater than 0.';
+  return null;
+}
+/** "Add 1 more to get 10% off": the closest unlocked rule for a cart line, or null. Used by the cart nudge. */
+export function nextRuleHint(deals: DealLike[], line: { productId: string; categoryId?: string; price: number; quantity: number; bundleItems?: any }, now = Date.now()): { deal: DealLike; need: number } | null {
+  if (line.bundleItems) return null;
+  let best: { deal: DealLike; need: number } | null = null;
+  for (const d of deals) {
+    if (!dealIsLive(d, now) || d.minCartAmount || (d.type !== 'bxgy' && d.type !== 'tier') || !dealCoversProduct(d, line.productId, line.categoryId)) continue;
+    const q = line.quantity;
+    const need = d.type === 'tier' ? Math.max(2, Math.floor(Number(d.minQty) || 2)) - q : (() => { const sz = dealProbeQty(d); return sz - (q % sz); })();
+    if (need > 0 && need <= 2 && (!best || need < best.need)) best = { deal: d, need };
+  }
+  return best;
+}
+
 /** For product cards / detail pages: the best live deal that changes this product's price (display only). */
 export function bestDealFor(deals: DealLike[], productId: string, categoryId: string | undefined, price: number, now = Date.now()) {
   let best: { deal: DealLike; price: number; saving: number } | null = null;
   for (const d of deals) {
     if (!dealIsLive(d, now) || d.minCartAmount || !dealCoversProduct(d, productId, categoryId)) continue;
-    const r = priceUnderDeal(d, price, 2); // 2 units so buy-one-get-one registers a saving
-    const per = d.type === 'bogo' ? r.saving / 2 : r.saving / 2;
-    if (per > 0 && (!best || per > best.saving)) best = { deal: d, price: d.type === 'bogo' ? price : r.price, saving: per };
+    const probe = dealProbeQty(d);
+    const r = priceUnderDeal(d, price, probe); // enough units for a quantity rule to register a saving
+    const per = r.saving / probe;
+    if (per > 0 && (!best || per > best.saving)) best = { deal: d, price: dealKeepsPrice(d) ? price : r.price, saving: per };
   }
   return best;
 }

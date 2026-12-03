@@ -20,3 +20,16 @@ test('cart sync: merging keeps both carts, larger quantity wins, capped by stock
 test('cart sync: the same product with different variants stays as two lines', () => {
   assert.equal(mergeCart([line('a', 1, { variantId: 'x' })], [line('a', 1, { variantId: 'y' })]).length, 2);
 });
+
+import { FakeDb } from './fakeFirestore';
+import { __setAdminDbForTests } from '../src/lib/firebase-admin';
+import { loadPairCounts, __resetRecommendCache } from '../src/lib/recommend';
+test('recommendations: pairs are read from orders once, then from one stored document', async () => {
+  const db = new FakeDb(); __setAdminDbForTests(db); __resetRecommendCache();
+  for (let i = 0; i < 30; i++) db.seed('orders', 'o' + i, { status: 'delivered', createdAt: '2026-01-' + String(i + 1).padStart(2, '0'), items: [{ productId: 'a' }, { productId: 'b' }] });
+  const p1 = await loadPairCounts(); assert.equal(p1.get('a')?.get('b'), 30);
+  assert.ok(db.read('statsCache', 'pairs')?.pairs);
+  __resetRecommendCache(); (db as any).readCount = 0;      // a different server starts cold
+  const p2 = await loadPairCounts(); assert.equal(p2.get('a')?.get('b'), 30);
+  assert.equal((db as any).readCount, 1);
+});

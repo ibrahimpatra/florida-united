@@ -1,4 +1,5 @@
 'use client';
+import { toCartItem } from '@/lib/cart-item';
 import { useEffect, useState } from 'react';
 import { Heart, ShoppingCart, Trash2, Package } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -33,7 +34,7 @@ export default function WishlistPage() {
   }, [wishlistIds]);
 
   const handleAddToCart = (p: Product) => {
-    addItem({ id: p.id, productId: p.id, categoryId: p.categoryId, name: p.name, nameAr: p.nameAr, slug: p.slug, price: p.price, comparePrice: p.comparePrice, image: p.images?.[0]||'', sku: p.sku, stock: p.stock, isReturnable: p.isReturnable, freeShipping: p.freeShipping });
+    addItem(toCartItem(p));
     toast.success(t('c2_acct.added'));
   };
 

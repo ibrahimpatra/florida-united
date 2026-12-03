@@ -1,4 +1,7 @@
 'use client';
+import { MAX_QTY_PER_ITEM } from '@/lib/limits';
+import { CartNudges } from './CartNudges';
+import { SoundToggle } from '@/components/ui/SoundToggle';
 import { useCartStockCheck } from '@/lib/useCartStockCheck';
 import { useDealPricing } from '@/lib/useDeals';
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, X, Truck, Lock } from 'lucide-react';
@@ -58,6 +61,7 @@ export function CartPageClient() {
       <div className="grid lg:grid-cols-3 gap-8">
         {/* Items */}
         <div className="lg:col-span-2 space-y-4">
+          <CartNudges items={items} lines={dp.lines} saving={dp.saving} />
           {allItems.map(item=>(
             <div key={`${item.productId}-${item.variantId}`} className={`card p-4 flex gap-4 ${item.unavailable ? 'opacity-60' : ''}`}>
               <div className="w-20 h-20 bg-gray-100 rounded-xl overflow-hidden flex-shrink-0">
@@ -72,7 +76,7 @@ export function CartPageClient() {
                   {item.unavailable ? <span /> : <div className="flex items-center gap-1.5">
                     <button onClick={()=>updateQuantity(item.productId,item.quantity-1,item.variantId)} className="w-7 h-7 rounded-lg border border-gray-200 hover:border-brand-300 flex items-center justify-center transition-colors"><Minus className="w-3 h-3"/></button>
                     <span className="text-sm font-bold w-8 text-center">{item.quantity}</span>
-                    <button onClick={()=>updateQuantity(item.productId,item.quantity+1,item.variantId)} disabled={item.quantity>=item.stock} className="w-7 h-7 rounded-lg border border-gray-200 hover:border-brand-300 flex items-center justify-center transition-colors disabled:opacity-40"><Plus className="w-3 h-3"/></button>
+                    <button onClick={()=>updateQuantity(item.productId,item.quantity+1,item.variantId)} disabled={item.quantity>=Math.min(item.stock, MAX_QTY_PER_ITEM)} className="w-7 h-7 rounded-lg border border-gray-200 hover:border-brand-300 flex items-center justify-center transition-colors disabled:opacity-40"><Plus className="w-3 h-3"/></button>
                   </div>}
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-brand-700 text-end">{(dp.lines.find(l => l.item === item)?.saving || 0) > 0 && <span className="block text-xs font-normal text-gray-400 line-through">{formatPrice(item.price*item.quantity)}</span>}{formatPrice(dp.lines.find(l => l.item === item)?.total ?? item.price*item.quantity)}</span>

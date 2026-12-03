@@ -21,6 +21,7 @@ async function __GET() {
       defaultShippingCost: settings.defaultShippingCost,
       codEnabled: settings.codEnabled !== false,
       codFee: settings.codFee ?? 0,
+      bulkOrderEnabled: (settings as any).bulkOrderEnabled === true,
       usdRate: await getUsdRate(getAdminDb()),
       ...(await (async () => { const p = await onlineProvider(getAdminDb()); return { cardEnabled: !!p, onlineProvider: p?.id || null, onlineProviderName: p?.name || null, onlineCurrency: p?.currency || null }; })()),
     };

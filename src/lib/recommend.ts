@@ -51,14 +51,26 @@ export function scoreRecommendations(seeds: any[], candidates: any[], pairs: Pai
   return [...picked, ...later].slice(0, limit);
 }
 
-/** Pairs from recent real orders. Cached for 3 hours per server (250 orders is a lot of reads, and the pairs barely change). */
+/**
+ * "Bought together" pairs, built from the last 250 real orders and STORED in one document (statsCache/pairs).
+ * Every server reads that one document (1 read, remembered 3 hours in memory); the 250 orders are read again only when the stored copy
+ * is older than 24 hours, by whichever server notices first. Only the 8 strongest partners of each product are kept, so the document stays small.
+ */
 let pairCache: { at: number; pairs: Pairs } | null = null;
 export function __resetRecommendCache() { pairCache = null; }
+const PAIR_TTL = 24 * 3600_000, KEEP_PARTNERS = 8, KEEP_PRODUCTS = 1500;
+const pack = (pairs: Pairs) => Object.fromEntries([...pairs.entries()].slice(0, KEEP_PRODUCTS).map(([a, m]) => [a, [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, KEEP_PARTNERS)]));
+const unpack = (o: Record<string, [string, number][]>): Pairs => new Map(Object.entries(o || {}).map(([a, l]) => [a, new Map(l)]));
 export async function loadPairCounts(): Promise<Pairs> {
   if (pairCache && Date.now() - pairCache.at < 3 * 60 * 60_000) return pairCache.pairs;
+  const db = getAdminDb(); const ref = db.collection('statsCache').doc('pairs');
+  try {
+    const d: any = (await ref.get()).data();
+    if (d?.pairs && d.builtAt && Date.now() - new Date(d.builtAt).getTime() < PAIR_TTL) { const pairs = unpack(d.pairs); pairCache = { at: Date.now(), pairs }; return pairs; }
+  } catch { /* rebuild below */ }
   const pairs: Pairs = new Map();
   try {
-    const snap = await getAdminDb().collection('orders').orderBy('createdAt', 'desc').limit(250).get();
+    const snap = await db.collection('orders').orderBy('createdAt', 'desc').limit(250).get();
     for (const d of snap.docs) {
       const o: any = d.data();
       if (o.status === 'cancelled') continue;
@@ -67,7 +79,8 @@ export async function loadPairCounts(): Promise<Pairs> {
         const m = pairs.get(a) || new Map<string, number>(); m.set(b, (m.get(b) || 0) + 1); pairs.set(a, m);
       }
     }
+    try { await ref.set({ pairs: pack(pairs), builtAt: new Date().toISOString() }); } catch { /* the next visit rebuilds */ }
   } catch { /* no history yet: the other signals still work */ }
-  pairCache = { at: Date.now(), pairs };
-  return pairs;
+  pairCache = { at: Date.now(), pairs: unpack(pack(pairs)) };
+  return pairCache.pairs;
 }

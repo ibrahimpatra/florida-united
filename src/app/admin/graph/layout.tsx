@@ -5,6 +5,6 @@ import { isSuperSession } from '@/lib/roles';
 
 /** Super admin only. */
 export default async function SuperOnly({ children }: { children: React.ReactNode }) {
-  if (!(await isSuperSession(await getServerSession(authOptions)))) redirect('/admin/dashboard');
+  if (!(await isSuperSession(await getServerSession(authOptions)))) redirect('/admin');
   return <>{children}</>;
 }

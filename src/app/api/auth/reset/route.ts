@@ -4,11 +4,13 @@ import { createHash } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { limited, clientIp } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 async function __POST(req: NextRequest) {
+  if (limited('reset:' + clientIp(req), 10, 10 * 60_000)) return NextResponse.json({ error: 'FAIL' }, { status: 429 });
   try {
     const { token, password } = await req.json();
     if (typeof token !== 'string' || token.length < 32) return NextResponse.json({ error: 'INVALID' }, { status: 400 });
