@@ -1,4 +1,7 @@
 'use client';
+import { MAX_QTY_PER_ITEM } from '@/lib/limits';
+import { playSound } from '@/lib/sounds';
+import { toCartItem } from '@/lib/cart-item';
 import Link from '@/components/ui/LocLink';
 import { Heart, ShoppingCart, Star, Share2, Package, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -6,7 +9,7 @@ import { useState } from 'react';
 import { useCartStore } from '@/store/cartStore';
 import { useWishlistStore } from '@/store/wishlistStore';
 import { useDeals } from '@/lib/useDeals';
-import { bestDealFor } from '@/lib/pricing';
+import { bestDealFor, dealKeepsPrice, dealRuleText } from '@/lib/pricing';
 import { formatPrice, calculateDiscount } from '@/lib/utils';
 import { productLink, shareLink } from '@/lib/site-url';
 import { toast } from 'react-hot-toast';
@@ -40,21 +43,7 @@ export function ProductCard({ product, showQuickView = true }: Props) {
     if (isOutOfStock) return;
     setAdding(true);
     const before = useCartStoreRaw.getState().items.find(i => i.productId === product.id && !i.variantId)?.quantity || 0;
-    addItem({
-      id: product.id,
-      productId: product.id,
-      categoryId: product.categoryId,
-      name: product.name,
-      nameAr: product.nameAr,
-      slug: product.slug,
-      price: product.price,
-      comparePrice: product.comparePrice,
-      image: product.images?.[0] || '',
-      sku: product.sku,
-      stock: product.stock,
-      isReturnable: product.isReturnable,
-      freeShipping: product.freeShipping,
-    });
+    addItem(toCartItem(product)); playSound('add');
     toastAdded(t('c1_card.added'), { productId: product.id, before }, { undo: t('smart.undo'), undone: t('smart.undone'), cart: t('smart.viewCart') });
     setTimeout(() => setAdding(false), 600);
   }
@@ -84,7 +73,7 @@ export function ProductCard({ product, showQuickView = true }: Props) {
           {/* Badges */}
           <div className="absolute top-2.5 start-2.5 flex flex-col gap-1.5">
             {discount > 0 && (
-              <span className="badge-red badge text-xs font-bold">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
+              <span className="badge text-xs font-extrabold text-white bg-gradient-to-r from-red-600 to-rose-500 shadow-sm">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
             )}
             {product.isNewArrival && !discount && (
               <span className="badge bg-brand-500 text-white text-xs">{t('c1_card.new')}</span>
@@ -161,9 +150,9 @@ export function ProductCard({ product, showQuickView = true }: Props) {
 
           {/* Price */}
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0">
-            <span className="text-base md:text-lg font-extrabold text-gray-900 whitespace-nowrap">{formatPrice(dealHit && dealHit.deal.type !== 'bogo' ? dealHit.price : product.price)}</span>
-            {dealHit && dealHit.deal.type !== 'bogo' && <span className="text-xs sm:text-sm text-gray-400 line-through whitespace-nowrap">{formatPrice(product.price)}</span>}
-            {dealHit && dealHit.deal.type === 'bogo' && <span className="text-xs font-bold text-red-600">{t('c2_deal.bogo')}</span>}
+            <span className="text-base md:text-lg font-extrabold text-gray-900 whitespace-nowrap">{formatPrice(dealHit && !dealKeepsPrice(dealHit.deal) ? dealHit.price : product.price)}</span>
+            {dealHit && !dealKeepsPrice(dealHit.deal) && <span className="text-xs sm:text-sm text-gray-400 line-through whitespace-nowrap">{formatPrice(product.price)}</span>}
+            {dealHit && dealKeepsPrice(dealHit.deal) && <span className="text-xs font-bold text-red-600">{dealRuleText(dealHit.deal, isArabic)}</span>}
             {!dealHit && product.comparePrice && (
               <span className="text-xs sm:text-sm text-gray-400 line-through whitespace-nowrap">{formatPrice(product.comparePrice)}</span>
             )}
@@ -179,7 +168,7 @@ export function ProductCard({ product, showQuickView = true }: Props) {
       <div className="px-3 pb-3 md:px-4 md:pb-4">
         {inCart ? (
           <div className="flex items-center justify-center rounded-full border border-brand-100 bg-brand-50 px-2 py-1">
-            <QtyStepper qty={inCart.quantity} max={inCart.stock || product.stock} onChange={q => updateQuantity(product.id, q)} />
+            <QtyStepper qty={inCart.quantity} max={Math.min(inCart.stock || product.stock, MAX_QTY_PER_ITEM)} onChange={q => updateQuantity(product.id, q)} />
           </div>
         ) : (
           <button
@@ -188,7 +177,7 @@ export function ProductCard({ product, showQuickView = true }: Props) {
             className={`w-full py-2.5 rounded-full text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-[0.98] ${
               isOutOfStock
                 ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-brand-800 text-white hover:bg-brand-900 shadow-soft'
+                : 'bg-gradient-to-r from-brand-700 to-brand-900 text-white hover:from-brand-800 hover:to-brand-950 shadow-soft'
             }`}
           >
             {adding ? (

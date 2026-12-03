@@ -342,6 +342,7 @@ export interface PaginatedResponse<T> {
 }
 
 export interface DashboardStats {
+  computedAt?: string;   // when the stored figures were built
   totalRevenue: number;
   totalOrders: number;
   totalProducts: number;

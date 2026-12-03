@@ -87,7 +87,7 @@ export default function AdminDashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h1 className="text-xl lg:text-2xl font-bold text-gray-900 font-display">Dashboard</h1>
-          <p className="text-gray-500 text-sm mt-0.5">{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+          <p className="text-gray-500 text-sm mt-0.5">{stats?.computedAt ? `Figures as of ${new Date(stats.computedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} (saved, press Refresh for the latest)` : new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
         </div>
         <button onClick={() => { load(true).then(() => toast.success('Dashboard refreshed')); }}
           className="px-4 py-2 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50">

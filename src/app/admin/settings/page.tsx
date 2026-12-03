@@ -173,6 +173,10 @@ export default function AdminSettingsPage() {
             <NumField label="Default Shipping Cost (KWD)" value={settings.defaultShippingCost} onChange={v => update('defaultShippingCost', v)} step={0.25} hint="Charged below threshold" />
             <NumField label="Return window (days)" value={settings.defaultReturnDays} onChange={v => update('defaultReturnDays', v)} hint="Customers can request a return this many days after delivery. The Return button disappears after that." />
           </div>
+          <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-3 cursor-pointer">
+            <input type="checkbox" className="mt-1 w-4 h-4" checked={(settings as any).bulkOrderEnabled === true || (settings as any).bulkOrderEnabled === 'true'} onChange={e => setSettings(x => ({ ...x, bulkOrderEnabled: e.target.checked } as any))} />
+            <span><span className="block text-sm font-semibold text-gray-800">Show "Contact for bulk order" button</span><span className="block text-xs text-gray-500">On every product page. Opens WhatsApp with the product name, SKU, price, link and the quantity the customer chose. Customers can order at most 10 of one item online; this button is for bigger orders.</span></span>
+          </label>
           <div className="grid sm:grid-cols-2 gap-4">
             <NumField label="Tax Rate (%)" value={settings.taxRate} onChange={v => update('taxRate', v)} step={0.1} hint="Kuwait has 0% VAT — change only if regulations require" />
           </div>

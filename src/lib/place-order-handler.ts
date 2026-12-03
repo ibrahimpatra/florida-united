@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
+import { limited } from '@/lib/rate-limit';
 import { log } from '@/lib/logger';
 import { authOptions } from '@/lib/auth';
 import { placeOrder, OrderError, sweepStaleCardOrders } from '@/lib/orders-server';
@@ -26,6 +27,10 @@ export async function placeOrderHandler(req: NextRequest) {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id)
       return NextResponse.json({ error: 'Please sign in to place an order.', code: 'UNAUTHORIZED' }, { status: 401 });
+
+    // a script (or a stuck double-tap loop) must not be able to create hundreds of orders: 8 per customer per 10 minutes is far above any real use
+    if (limited('order:' + session.user.id, 8, 10 * 60_000))
+      return NextResponse.json({ error: 'Too many orders in a short time. Please wait a few minutes and try again.', code: 'RATE_LIMITED' }, { status: 429 });
 
     await sweepStaleCardOrders(); // frees stock held by abandoned card checkouts (see orders-server)
 

@@ -303,7 +303,7 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
             </div>
             <div className="flex items-center gap-3 min-w-0">
               <select value={filters.sortBy} onChange={e => updateFilter('sortBy', e.target.value)}
-                className="max-w-[10rem] sm:max-w-none text-sm font-semibold border border-gray-100 shadow-soft rounded-full ps-4 pe-8 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 cursor-pointer">
+                className="min-w-[9.5rem] max-w-[14rem] sm:max-w-none text-sm font-semibold border border-gray-100 shadow-soft rounded-full ps-4 pe-8 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 cursor-pointer">
                 {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(`c1_shop.${o.key}`)}</option>)}
               </select>
               <div className="hidden sm:flex gap-1 bg-white shadow-soft border border-gray-100 rounded-full p-1">

@@ -3,7 +3,7 @@ import { SeoFields } from '@/components/admin/SeoFields';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { AiFillButton } from '@/components/admin/SeoFields';
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, Trash2, Pencil, X, Eye, EyeOff, Megaphone } from 'lucide-react';
+import { Plus, Trash2, Pencil, X, Eye, EyeOff, Megaphone, Sparkles } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { TranslateButton } from '@/components/admin/TranslateButton';
 import { NumberInput } from '@/components/ui/NumberInput';
@@ -12,6 +12,7 @@ import { PopupCard } from '@/components/layout/PopupManager';
 const EMPTY = {
   name: '', isActive: true, priority: 0, title: '', titleAr: '', body: '', bodyAr: '', image: '', imageAlt: '', imageAltAr: '', ctaText: 'Shop now', ctaTextAr: 'تسوق الآن', ctaLink: '/shop', couponCode: '',
   layout: 'center', style: 'light', trigger: 'delay', delaySeconds: 6, scrollPercent: 40, audience: 'everyone', pages: [] as string[], frequency: 'once', startsAt: '', endsAt: '',
+  productIds: [] as string[], categoryIds: [] as string[], featuredProductId: '',
 };
 const TEMPLATES: { label: string; data: Partial<typeof EMPTY> }[] = [
   { label: '20% off first order', data: { name: 'First order 20% off', title: '20% off your first order', body: 'Create an account and use this code at checkout.', ctaText: 'Start shopping', ctaLink: '/shop', couponCode: 'WELCOME20', audience: 'guests', trigger: 'delay', delaySeconds: 6, frequency: 'once', style: 'brand' } },
@@ -32,6 +33,10 @@ export default function AdminPopupsPage() {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState<any | null>(null);
   const [saving, setSaving] = useState(false);
+  const [aiText, setAiText] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNotes, setAiNotes] = useState<string[]>([]);
+  const [featured, setFeatured] = useState<any | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -42,6 +47,23 @@ export default function AdminPopupsPage() {
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+  // name and picture of the product shown inside the popup (from the shared product list: no database read)
+  useEffect(() => {
+    setFeatured(null); const id = form?.featuredProductId; if (!id) return; let dead = false;
+    fetch(`/api/products/by-ids?ids=${encodeURIComponent(id)}`).then(r => r.json()).then(d => { if (!dead) setFeatured(d.items?.[0] || null); }).catch(() => {});
+    return () => { dead = true; };
+  }, [form?.featuredProductId]);
+  const askAi = async () => {
+    if (aiBusy || aiText.trim().length < 5) return;
+    setAiBusy(true); setAiNotes([]);
+    try {
+      const r = await fetch('/api/admin/popups/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: aiText }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast.error(d.error || 'The AI could not draft it.'); return; }
+      setForm((x: any) => ({ ...EMPTY, ...(x?.id ? { id: x.id, isActive: x.isActive } : {}), ...d.popup }));
+      setAiNotes(d.notes || []); toast.success('Draft ready. Check it below, then save.');
+    } catch { toast.error('Network error.'); } finally { setAiBusy(false); }
+  };
   const f = (k: string, v: any) => setForm((p: any) => ({ ...p, [k]: v }));
 
   const save = async () => {
@@ -74,7 +96,7 @@ export default function AdminPopupsPage() {
           <h1 className="text-2xl font-bold text-gray-900 font-display">Popups</h1>
           <p className="text-gray-500 text-sm">Offers and messages that appear on the storefront. Choose when, to whom and how often.</p>
         </div>
-        <button onClick={() => setForm({ ...EMPTY })} className="btn-primary py-2 px-4 text-sm"><Plus className="w-4 h-4" />New popup</button>
+        <button onClick={() => { setForm({ ...EMPTY }); setAiNotes([]); }} className="btn-primary py-2 px-4 text-sm"><Plus className="w-4 h-4" />New popup</button>
       </div>
 
       {form && (
@@ -82,6 +104,15 @@ export default function AdminPopupsPage() {
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-gray-800">{form.id ? 'Edit popup' : 'New popup'}</h3>
             <button onClick={() => setForm(null)} aria-label="Close" className="p-1.5 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4" /></button>
+          </div>
+          <div className="mb-4 rounded-2xl border border-brand-200 bg-brand-50/60 p-3">
+            <label className="label flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-brand-600" />Describe it in your own words</label>
+            <textarea rows={2} value={aiText} onChange={e => setAiText(e.target.value)} className="input-field" placeholder="Examples: show a 10% welcome offer every time the main page opens. / Remind visitors to check their items every time they open the cart. / On mobile phone pages, show a phone charger with an Add to cart button." />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={askAi} disabled={aiBusy || aiText.trim().length < 5} className="btn-primary py-2 px-4 text-sm disabled:opacity-50">{aiBusy ? 'Working...' : 'Make the popup'}</button>
+              <span className="text-xs text-gray-500">It only fills the form below. Nothing goes live until you press {form.id ? 'Save changes' : 'Create popup'}.</span>
+            </div>
+            {aiNotes.length > 0 && <ul className="mt-2 space-y-0.5 text-xs text-gray-700 list-disc ps-5">{aiNotes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           </div>
           {!form.id && (
             <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
@@ -129,12 +160,18 @@ export default function AdminPopupsPage() {
                 </div>
                 <p className="text-xs text-gray-400 mt-1">{form.pages.length ? '' : 'None selected = every public page (never checkout, account or admin).'}</p>
               </div>
+              <div className="rounded-xl border border-gray-200 p-3 space-y-2">
+                <p className="label !mb-0">Product targeting (optional)</p>
+                <p className="text-xs text-gray-500">{form.productIds?.length || form.categoryIds?.length ? `Shows only on the product pages of ${form.productIds?.length ? `${form.productIds.length} chosen product(s)` : ''}${form.productIds?.length && form.categoryIds?.length ? ' and ' : ''}${form.categoryIds?.length ? `${form.categoryIds.length} categor${form.categoryIds.length === 1 ? 'y' : 'ies'}` : ''}.` : 'Not targeted: follows the Pages setting below.'} Use the box at the top to set this in plain words.</p>
+                {(form.productIds?.length > 0 || form.categoryIds?.length > 0) && <button type="button" onClick={() => setForm((x: any) => ({ ...x, productIds: [], categoryIds: [] }))} className="text-xs text-red-600 hover:underline">Remove targeting</button>}
+                <p className="text-xs text-gray-700">{form.featuredProductId ? <>Product shown inside the popup: <b>{featured?.name || form.featuredProductId}</b> <button type="button" onClick={() => f('featuredProductId', '')} className="ms-2 text-red-600 hover:underline">Remove</button></> : 'No product shown inside the popup.'}</p>
+              </div>
               <div className="grid sm:grid-cols-2 gap-4"><div><label className="label">Internal name</label><input value={form.name} onChange={e => f('name', e.target.value)} className="input-field" placeholder="Only you see this" /></div>
                 <label className="flex items-center gap-2 text-sm font-medium self-end pb-2"><input type="checkbox" checked={form.isActive} onChange={e => f('isActive', e.target.checked)} className="w-4 h-4 accent-brand-600" />Active</label></div>
             </div>
             <div>
               <p className="label">Preview</p>
-              <div className="rounded-xl bg-gray-100 p-3"><PopupCard p={form} lang="en" preview /></div>
+              <div className="rounded-xl bg-gray-100 p-3"><PopupCard p={form} lang="en" preview featured={featured} /></div>
             </div>
           </div>
           <div className="flex gap-2 mt-5">
@@ -157,7 +194,7 @@ export default function AdminPopupsPage() {
               <p className="text-xs text-gray-500 tabular-nums">{p.views || 0} views · {p.clicks || 0} clicks</p>
               <div className="flex gap-1">
                 <button onClick={() => toggle(p)} aria-label={p.isActive ? 'Switch off' : 'Switch on'} className="p-2 hover:bg-gray-100 rounded-lg">{p.isActive ? <Eye className="w-4 h-4 text-green-600" /> : <EyeOff className="w-4 h-4 text-gray-400" />}</button>
-                <button onClick={() => setForm({ ...EMPTY, ...p })} aria-label="Edit" className="p-2 hover:bg-gray-100 rounded-lg"><Pencil className="w-4 h-4 text-gray-600" /></button>
+                <button onClick={() => { setForm({ ...EMPTY, ...p }); setAiNotes([]); }} aria-label="Edit" className="p-2 hover:bg-gray-100 rounded-lg"><Pencil className="w-4 h-4 text-gray-600" /></button>
                 <button onClick={() => remove(p)} aria-label="Delete" className="p-2 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4 text-red-500" /></button>
               </div>
             </div>

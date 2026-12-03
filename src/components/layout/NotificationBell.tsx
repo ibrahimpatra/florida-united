@@ -1,4 +1,5 @@
 'use client';
+import { playSound } from '@/lib/sounds';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import NextLink from 'next/link';
 import LocLink from '@/components/ui/LocLink';
@@ -28,6 +29,7 @@ export function NotificationBell({ scope = 'me', className = '' }: { scope?: 'me
   const [open, setOpen] = useState(false);
   const at = useRef(0);
   const box = useRef<HTMLDivElement>(null);
+  const prevUnread = useRef<number | null>(null);
   const KEY = `fk-notif:${scope}`;
   const Link: any = scope === 'me' ? LocLink : NextLink;   // shop links follow the language; admin links never get a /ar prefix
 
@@ -37,7 +39,9 @@ export function NotificationBell({ scope = 'me', className = '' }: { scope?: 'me
     try {
       const r = await fetch(`/api/notifications?scope=${scope}`, { cache: 'no-store' });
       if (!r.ok) return;
-      const d: Data = await r.json(); setData(d);
+      const d: Data = await r.json();
+      if (prevUnread.current !== null && d.unread > prevUnread.current) playSound('notify');   // a new one arrived while the page was open
+      prevUnread.current = d.unread; setData(d);
       try { localStorage.setItem(KEY, JSON.stringify({ at: at.current, d })); } catch { /* optional */ }
     } catch { /* offline: keep what is shown */ }
   }, [scope, KEY]);

@@ -123,8 +123,8 @@ export interface FlashDeal {
   subtitleAr?: string;
   badgeText: string;
   badgeTextAr?: string;
-  type: 'percentage' | 'fixed' | 'bogo' | 'bundle';
-  discountValue: number;
+  type: 'percentage' | 'fixed' | 'bogo' | 'bxgy' | 'tier' | 'bundle';
+  discountValue: number; buyQty?: number; getQty?: number; minQty?: number;
   scope: 'all' | 'category' | 'products';
   categoryIds?: string[];
   productIds?: string[];

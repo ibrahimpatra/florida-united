@@ -1,5 +1,6 @@
 'use client';
 // AI-powered product recommendations — like Amazon / Noon / Carrefour Kuwait
+import { QuickAdd } from './QuickAdd';
 import { useEffect, useState } from 'react';
 import Link from '@/components/ui/LocLink';
 import { Sparkles, Loader2, Package } from 'lucide-react';
@@ -92,6 +93,7 @@ function RecommendationGrid({ items }: { items: ProductRecommendation[] }) {
               {discount > 0 && (
                 <span className="absolute top-2 start-2 bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
               )}
+              <QuickAdd product={product} className="absolute top-2 end-2" />
               <div className="absolute bottom-2 inset-x-2">
                 <span className="inline-block bg-white/90 backdrop-blur text-gray-700 text-[10px] font-semibold px-2 py-0.5 rounded-full truncate max-w-full">
                   {t(`c1_rec.${REASON_KEYS[reason ?? ''] || 'r_related'}`)}

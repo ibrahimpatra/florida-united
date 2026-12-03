@@ -1,4 +1,5 @@
 'use client';
+import { toCartItem } from '@/lib/cart-item';
 import { useEffect, useState } from 'react';
 import { Plus, Package } from 'lucide-react';
 import Link from '@/components/ui/LocLink';
@@ -47,7 +48,7 @@ export function CheckoutSuggestions() {
             </Link>
             {line ? <QtyStepper size="sm" qty={line.quantity} max={line.stock || p.stock} onChange={q => updateQuantity(p.id, q)} /> : (
               <button type="button" aria-label={`+ ${L(p, 'name')}`}
-                onClick={() => addItem({ id: p.id, productId: p.id, categoryId: p.categoryId, name: p.name, nameAr: p.nameAr, slug: p.slug, price: p.price, comparePrice: p.comparePrice, image: p.images?.[0] || '', sku: p.sku, stock: p.stock, isReturnable: p.isReturnable, freeShipping: p.freeShipping })}
+                onClick={() => addItem(toCartItem(p))}
                 className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-brand-600 text-white hover:bg-brand-700"><Plus className="w-4 h-4" /></button>)}
           </li>);
         })}

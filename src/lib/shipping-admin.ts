@@ -94,9 +94,9 @@ export function sanitizeDeal(b: any, partial = false): Record<string, any> {
   ['title', 'titleAr', 'subtitle', 'subtitleAr', 'badgeText', 'badgeTextAr'].forEach(k => str(k));
   str('bannerColor', 20); str('image', 600); str('metaTitle', 70); str('metaDesc', 170); str('metaTitleAr', 70); str('metaDescAr', 170); str('imageAlt', 120); str('imageAltAr', 120);
   if ('imageMode' in b) out.imageMode = b.imageMode === 'side' ? 'side' : 'background';
-  if ('type' in b) out.type = ['percentage', 'fixed', 'bogo'].includes(b.type) ? b.type : 'percentage';
+  if ('type' in b) out.type = ['percentage', 'fixed', 'bogo', 'bxgy', 'tier'].includes(b.type) ? b.type : 'percentage';
   if ('scope' in b) out.scope = ['all', 'category', 'products'].includes(b.scope) ? b.scope : 'all';
-  ['discountValue', 'minCartAmount', 'maxUsesTotal', 'maxUsesPerUser', 'maxQtyPerOrder'].forEach(num);
+  ['discountValue', 'minCartAmount', 'maxUsesTotal', 'maxUsesPerUser', 'maxQtyPerOrder', 'buyQty', 'getQty', 'minQty'].forEach(num);
   ['showCountdown', 'showOnHomepage', 'showOnProductPage', 'isActive', 'isPinned', 'noCoupon'].forEach(bool);
   list('categoryIds'); list('productIds'); list('tags');
   if ('startAt' in b) out.startAt = b.startAt ? new Date(b.startAt).toISOString() : '';

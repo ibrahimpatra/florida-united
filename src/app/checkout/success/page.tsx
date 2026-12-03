@@ -1,4 +1,5 @@
 'use client';
+import { playSound } from '@/lib/sounds';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -15,6 +16,7 @@ function SuccessContent() {
   const isCod = params.get('cod') === '1';
   // 'checking' until the server has verified the Stripe payment (the webhook may be a moment behind).
   const [state, setState] = useState<'checking' | 'paid' | 'unpaid'>(isCod || !orderId ? 'paid' : 'checking');
+  useEffect(() => { if (state === 'paid') playSound('success'); }, [state]);   // a little rising tune once the order is confirmed
   useEffect(() => {
     if (isCod || !orderId) return;
     let off = false; let tries = 0;

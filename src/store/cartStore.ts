@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { capQty, MAX_QTY_PER_ITEM } from '@/lib/limits';
 import { SITE_CONFIG } from '@/lib/siteConfig';
 import { persist } from 'zustand/middleware';
 
@@ -61,7 +62,7 @@ export const useCartStore = create<CartStore>()(
             const newQty = updated[existingIndex].quantity + (item.quantity || 1);
             updated[existingIndex] = {
               ...updated[existingIndex],
-              quantity: Math.min(newQty, updated[existingIndex].stock),
+              quantity: capQty(newQty, updated[existingIndex].stock),
             };
             return { items: updated };
           }
@@ -69,7 +70,7 @@ export const useCartStore = create<CartStore>()(
           return {
             items: [
               ...state.items,
-              { ...item, quantity: item.quantity || 1 },
+              { ...item, quantity: capQty(item.quantity || 1, item.stock) || 1 },
             ],
           };
         });
@@ -91,7 +92,7 @@ export const useCartStore = create<CartStore>()(
         set((state) => ({
           items: state.items.map((i) =>
             i.productId === productId && i.variantId === variantId
-              ? { ...i, quantity: Math.min(quantity, i.stock) }
+              ? { ...i, quantity: capQty(quantity, i.stock) }
               : i
           ),
         }));
@@ -108,7 +109,7 @@ export const useCartStore = create<CartStore>()(
           const units = Math.floor(s.cap / factor);
           const unavailable = !s.inStock || units <= 0;
           const stock = unavailable ? 0 : units;
-          const quantity = unavailable ? i.quantity : Math.min(i.quantity, stock);
+          const quantity = unavailable ? i.quantity : Math.min(i.quantity, stock, MAX_QTY_PER_ITEM);
           if (i.unavailable === unavailable && i.stock === stock && i.quantity === quantity) return i;
           changed = true; return { ...i, unavailable, stock, quantity };
         });

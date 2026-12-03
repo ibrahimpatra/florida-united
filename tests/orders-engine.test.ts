@@ -177,3 +177,7 @@ test('quote reports a bad coupon instead of silently discounting', async () => {
   const q: any = await quoteShipping([{ productId: 'p1', quantity: 1 }], 'Hawalli', 'u1', 'NOPE');
   assert.equal(q.discount, 0); assert.ok(q.couponError);
 });
+
+test('at most 10 of one item per order: 11 is refused with a bulk-order hint', async () => {
+  await assert.rejects(() => placeOrder(input([{ productId: 'p1', quantity: 11 }])), (e: any) => e instanceof OrderError && e.status === 400 && /WhatsApp/.test(e.message));
+});

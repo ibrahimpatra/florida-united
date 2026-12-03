@@ -84,8 +84,8 @@ export function Header() {
       <header
         className={`sticky top-0 z-50 w-full transition-all duration-300 ${
           isScrolled
-            ? 'bg-white/90 backdrop-blur-xl shadow-soft'
-            : 'bg-white'
+            ? 'bg-white/80 backdrop-blur-xl shadow-soft border-b border-white/60'
+            : 'bg-white/95 backdrop-blur-md'
         }`}
       >
         {/* Top Bar */}
@@ -216,7 +216,7 @@ export function Header() {
                       <p className="text-gray-400 text-xs truncate">{session.user?.email}</p>
                     </div>
                     {String(session.user?.role).toLowerCase() === 'admin' && (
-                      <Link href="/admin/dashboard" className="flex items-center gap-2 px-4 py-2.5 text-sm text-brand-600 hover:bg-brand-50 font-semibold transition-colors">
+                      <Link href="/admin" className="flex items-center gap-2 px-4 py-2.5 text-sm text-brand-600 hover:bg-brand-50 font-semibold transition-colors">
                         <LayoutDashboard className="w-4 h-4" /> {t('c1_nav.adminPanel')}
                       </Link>
                     )}

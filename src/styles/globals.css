@@ -56,13 +56,16 @@
   }
 
   html {
-    scroll-behavior: smooth;
+    scroll-behavior: auto;   /* never glide: coming back from a product must land on the same spot at once (places that want a glide ask for it themselves) */
     -webkit-text-size-adjust: 100%;
     overflow-x: clip;   /* last line of defence: nothing may make the page scroll sideways */
   }
 
   body {
     @apply bg-concrete text-gray-800 antialiased;
+    /* a faint brand-coloured glow at the top so the glass bars have something to blur */
+    background-image: radial-gradient(1200px 380px at 50% -120px, rgb(var(--brand-500) / 0.08), transparent 70%);
+    background-repeat: no-repeat;
     font-family: var(--font-body);
     font-feature-settings: "kern" 1, "liga" 1;
   }
@@ -104,6 +107,16 @@
 }
 
 @layer components {
+  /* Glass: translucent white/dark with blur. Only used on bars, sheets and popups (never on every card) so phones stay smooth. */
+  .glass { @apply bg-white/70 backdrop-blur-xl border border-white/60 shadow-float; }
+  .glass-dark { @apply bg-brand-900/75 backdrop-blur-xl border border-white/15 shadow-float; }
+  @supports not (backdrop-filter: blur(1px)) { .glass { @apply bg-white/95; } .glass-dark { @apply bg-brand-900/95; } }
+  @media (prefers-reduced-transparency: reduce) { .glass { @apply bg-white; } .glass-dark { @apply bg-brand-900; } }
+  /* little press + pop feedback for tappable things */
+  .tap { @apply transition-transform duration-150 active:scale-95; }
+  @keyframes pop-in { 0% { transform: scale(.92); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+  .pop-in { animation: pop-in .18s ease-out both; }
+  @media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }
   /* Buttons: pill shaped, soft shadow, press feedback */
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 px-6 py-3
@@ -157,7 +170,7 @@
 
   /* Cards: white, almost no border, soft layered shadow */
   .card {
-    @apply bg-white rounded-3xl shadow-card border border-gray-100/80
+    @apply bg-white rounded-3xl shadow-card border border-gray-100/70
            transition-[box-shadow,transform,border-color] duration-200;
   }
 
@@ -207,6 +220,10 @@
   /* Product Card */
   .product-card {
     @apply card-hover overflow-hidden cursor-pointer;
+    transition: box-shadow .25s ease, transform .25s ease, border-color .25s ease;
+  }
+  @media (hover: hover) {
+    .product-card:hover { border-color: rgb(var(--brand-300) / .7); box-shadow: 0 18px 40px -18px rgb(var(--brand-700) / .35), 0 2px 6px rgb(0 0 0 / .04); transform: translateY(-4px); }
   }
 
   /* Section */
@@ -215,12 +232,18 @@
   }
 
   .section-title {
-    @apply text-2xl md:text-3xl font-extrabold text-brand-900 mb-2;
+    @apply text-2xl md:text-3xl font-extrabold text-brand-900 mb-2 relative ps-4;
     font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  /* a short bar in the accent colour before every section heading: the site's signature mark */
+  .section-title::before {
+    content: ''; position: absolute; inset-inline-start: 0; top: 0.2em; bottom: 0.2em; width: 5px; border-radius: 9999px;
+    background: linear-gradient(180deg, rgb(var(--accent-400)), rgb(var(--accent-600)));
   }
 
   .section-subtitle {
-    @apply text-gray-500 mb-5;
+    @apply text-gray-500 mb-5 ps-4;
   }
 
   /* Container */
@@ -238,8 +261,19 @@
 
   /* Page Hero */
   .page-hero {
-    @apply bg-transparent py-6 md:py-8 relative;
+    @apply py-6 md:py-9 relative overflow-hidden border-b border-brand-100/70;
+    background:
+      radial-gradient(600px 220px at 90% -40px, rgb(var(--accent-400) / .16), transparent 70%),
+      radial-gradient(700px 260px at 10% 120%, rgb(var(--brand-300) / .22), transparent 70%),
+      linear-gradient(180deg, rgb(var(--brand-50)), rgb(255 255 255 / 0));
   }
+  .page-hero::before { /* faint drafting grid */
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+    background-image: linear-gradient(rgb(var(--brand-700) / .06) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--brand-700) / .06) 1px, transparent 1px);
+    background-size: 32px 32px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%);
+  }
+  .page-hero > * { position: relative; }
   /* Kept as a harmless hook: older markup still carries this class, but there is no decoration any more. */
   .hazard-edge { position: relative; }
 
@@ -453,3 +487,31 @@ body.img-guard img { -webkit-touch-callout: none; -webkit-user-drag: none; user-
 .thin-scroll::-webkit-scrollbar { height: 4px; width: 4px; }
 .thin-scroll::-webkit-scrollbar-track { background: transparent; }
 .thin-scroll::-webkit-scrollbar-thumb { background: rgb(var(--brand-300)); border-radius: 999px; }
+
+
+/* ── Signature look: "blueprint + aurora" (theme colours only) ───────────────────────────────── */
+.hero-art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hero-art::before { /* drafting-paper grid fading toward the edges */
+  content: ''; position: absolute; inset: 0;
+  background-image: linear-gradient(rgb(255 255 255 / .06) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .06) 1px, transparent 1px);
+  background-size: 36px 36px;
+  -webkit-mask-image: radial-gradient(ellipse at 70% 40%, #000 0%, transparent 72%); mask-image: radial-gradient(ellipse at 70% 40%, #000 0%, transparent 72%);
+}
+.aurora { position: absolute; border-radius: 9999px; filter: blur(60px); opacity: .55; will-change: transform; animation: aurora-drift 14s ease-in-out infinite alternate; }
+.aurora.a1 { width: 24rem; height: 24rem; right: -6rem; top: -9rem; background: rgb(var(--accent-400) / .32); }
+.aurora.a2 { width: 24rem; height: 24rem; right: 14%; bottom: -12rem; background: rgb(var(--brand-400) / .6); animation-duration: 18s; animation-direction: alternate-reverse; }
+.aurora.a3 { width: 16rem; height: 16rem; left: -5rem; bottom: -6rem; background: rgb(var(--brand-300) / .35); animation-duration: 22s; }
+@keyframes aurora-drift { 0% { transform: translate3d(0,0,0) scale(1); } 100% { transform: translate3d(-40px, 30px, 0) scale(1.15); } }
+.hero-ring { position: absolute; right: 9%; top: 50%; width: 22rem; height: 22rem; margin-top: -11rem; border-radius: 9999px; border: 1.5px dashed rgb(255 255 255 / .22); animation: ring-spin 60s linear infinite; }
+.hero-ring::after { content: ''; position: absolute; inset: 2.2rem; border-radius: 9999px; border: 1px solid rgb(var(--accent-400) / .5); }
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+.float-chip { animation: chip-float 6s ease-in-out infinite; }
+.float-chip:nth-child(2) { animation-delay: -2s; } .float-chip:nth-child(3) { animation-delay: -4s; }
+@keyframes chip-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .aurora, .hero-ring, .float-chip { animation: none; } }
+@media (max-width: 767px) { .aurora { filter: blur(44px); opacity: .45; } .hero-ring { display: none; } }
+
+.hero-core { position: absolute; right: 9%; top: 50%; width: 22rem; height: 22rem; margin-top: -11rem; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.hero-core > span { display: flex; align-items: center; justify-content: center; width: 7.5rem; height: 7.5rem; border-radius: 2rem; transform: rotate(-8deg);
+  background: linear-gradient(145deg, rgb(255 255 255 / .22), rgb(255 255 255 / .06)); border: 1px solid rgb(255 255 255 / .3); backdrop-filter: blur(10px); box-shadow: 0 20px 50px -12px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .35); }
+@media (max-width: 1023px) { .hero-core { display: none; } }

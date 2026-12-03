@@ -1,4 +1,5 @@
 'use client';
+import { SoundToggle } from '@/components/ui/SoundToggle';
 import Link from '@/components/ui/LocLink';
 import { cachedJson } from '@/lib/client-cache';
 import { useBrand } from '@/contexts/BrandContext';
@@ -121,6 +122,7 @@ export function Footer() {
       {/* Bottom Bar */}
       <div className="border-t border-white/10 py-5">
         <div className="container-custom flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-gray-500">
+          <SoundToggle className="text-gray-400 hover:text-white" label />
           <p>© {new Date().getFullYear()} {isArabic ? SITE_CONFIG.fullNameAr : SITE_CONFIG.fullName}. {t('footer.rights')}.</p>
           <div className="flex items-center gap-4">
             <span>{t('c1_foot.accept')}:</span>

@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { FunLoader } from '@/components/ui/FunLoader';
 
 interface Ctx { start: (label?: string) => () => void; run: <T>(label: string, fn: () => Promise<T>) => Promise<T>; }
 const BusyCtx = createContext<Ctx>({ start: () => () => {}, run: async (_l, fn) => fn() });
@@ -28,11 +28,8 @@ export function BusyProvider({ children }: { children: ReactNode }) {
     <BusyCtx.Provider value={{ start, run }}>
       {children}
       {labels.length > 0 && (
-        <div className="fixed inset-0 z-[200] bg-gray-900/50 backdrop-blur-[1px] flex items-center justify-center" role="status" aria-live="polite" aria-busy="true">
-          <div className="bg-white rounded-2xl shadow-xl px-6 py-5 flex flex-col items-center gap-3 min-w-[160px]">
-            <Loader2 className="w-8 h-8 text-brand-600 animate-spin" />
-            {label && <p className="text-sm font-semibold text-gray-700 text-center">{label}</p>}
-          </div>
+        <div className="fixed inset-0 z-[200] bg-gray-900/35 backdrop-blur-sm flex items-center justify-center p-6" role="status" aria-live="polite" aria-busy="true">
+          <div className="rounded-3xl border border-white/60 bg-white/80 backdrop-blur-xl shadow-2xl px-7 py-6 min-w-[200px] max-w-xs"><FunLoader label={label} /></div>
         </div>
       )}
     </BusyCtx.Provider>

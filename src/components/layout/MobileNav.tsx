@@ -39,7 +39,7 @@ export function MobileNav() {
   ];
   return (
     <nav dir={dir} aria-label="Main" className="md:hidden fixed inset-x-3 z-40 no-print" style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
-      <ul className="mx-auto max-w-md flex items-center justify-between gap-1 rounded-full bg-brand-900/95 backdrop-blur-md p-1.5 shadow-float">
+      <ul className="mx-auto max-w-md flex items-center justify-between gap-1 rounded-full glass-dark p-1.5">
         {tabs.map(({ href, label, Icon, on, badge }) => (
           <li key={href} className={on ? 'flex-[1.8]' : 'flex-1'}>
             <Link href={href} aria-current={on ? 'page' : undefined}

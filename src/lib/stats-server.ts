@@ -33,7 +33,19 @@ export const dropStatsMemo = () => { statsMemo = null; lastSettleAt = 0; };
 /** Dashboard numbers kept for 10 minutes per server (the Refresh button and a rebuild ask again). Reloading the page costs no reads. */
 export async function getDashboardStatsCached(fresh = false): Promise<DashboardStats> {
   if (!fresh && statsMemo && Date.now() - statsMemo.at < 10 * 60_000) return statsMemo.v;
-  const v = await adminGetDashboardStats(); statsMemo = { at: Date.now(), v }; return v;
+  const ref = getAdminDb().collection('statsCache').doc('dashboard');
+  // The figures are kept in one stored document: opening the dashboard costs ONE read, however many servers or visitors there are.
+  // They are rebuilt (about 300 reads) only by the Refresh button, or when the stored copy is older than 6 hours.
+  if (!fresh) {
+    try {
+      const d: any = (await ref.get()).data();
+      if (d?.v && d.computedAt && Date.now() - new Date(d.computedAt).getTime() < 6 * 3600_000) { const v = { ...d.v, computedAt: d.computedAt } as DashboardStats; statsMemo = { at: Date.now(), v }; return v; }
+    } catch { /* fall through to a rebuild */ }
+  }
+  const computedAt = new Date().toISOString();
+  const v = { ...(await adminGetDashboardStats()), computedAt } as DashboardStats; statsMemo = { at: Date.now(), v };
+  try { await ref.set({ v: JSON.parse(JSON.stringify(v)), computedAt }); } catch { /* a failed save only means the next visit rebuilds */ }
+  return v;
 }
 
 export async function adminGetDashboardStats(): Promise<DashboardStats> {

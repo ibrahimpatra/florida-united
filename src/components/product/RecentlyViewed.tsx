@@ -5,6 +5,7 @@ import { Clock, Package } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useRecentStore } from '@/store/recentStore';
 import { formatPrice } from '@/lib/utils';
+import { QuickAdd } from './QuickAdd';
 
 /** Horizontal strip of products this shopper opened recently. `exclude` hides the page's own product. Renders nothing when empty. */
 export function RecentlyViewed({ exclude, title }: { exclude?: string[]; title?: string }) {
@@ -31,8 +32,9 @@ export function RecentlyViewed({ exclude, title }: { exclude?: string[]; title?:
       <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
         {items.map(p => (
           <Link key={p.id} href={`/shop/products/${p.slug}`} className="snap-start flex-shrink-0 w-36 sm:w-44 bg-white border border-gray-100 rounded-2xl overflow-hidden hover:shadow-md hover:border-brand-200 transition">
-            <div className="aspect-square bg-gray-50">
+            <div className="relative aspect-square bg-gray-50">
               {p.images?.[0] ? <img src={p.images[0]} alt={L(p, 'name')} loading="lazy" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><Package className="w-8 h-8 text-gray-300" /></div>}
+            <QuickAdd product={p} className="absolute bottom-1.5 end-1.5" />
             </div>
             <div className="p-2.5">
               <p className="text-xs font-semibold text-gray-800 line-clamp-2 leading-snug min-h-[2rem]">{L(p, 'name')}</p>
