@@ -1,11 +1,9 @@
 'use client';
 // AI-powered product recommendations — like Amazon / Noon / Carrefour Kuwait
-import { QuickAdd } from './QuickAdd';
+import { ProductTile } from './ProductTile';
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/LocLink';
-import { Sparkles, Loader2, Package } from 'lucide-react';
+import { Sparkles, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { formatPrice, calculateDiscount } from '@/lib/utils';
 import type { Product, ProductRecommendation } from '@/types';
 
 interface Props {
@@ -77,45 +75,10 @@ export function AIRecommendations({ productId, currentCategory, ids }: Props) {
 }
 
 function RecommendationGrid({ items }: { items: ProductRecommendation[] }) {
-  const { t, L, isArabic } = useLanguage();
+  const { t } = useLanguage();
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-      {items.map((rec) => { const product = rec; const reason = rec.reason;
-        const discount = product.comparePrice ? calculateDiscount(product.comparePrice, product.price) : 0;
-        return (
-          <Link key={product.id} href={`/shop/products/${product.slug}`}
-            className="group bg-white border border-gray-100 rounded-2xl overflow-hidden hover:shadow-lg hover:border-brand-200 transition-all duration-200">
-            <div className="relative aspect-square bg-gray-50 overflow-hidden">
-              {product.images?.[0]
-                ? <img src={product.images[0]} alt={L(product as any, 'name')} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                : <div className="w-full h-full flex items-center justify-center"><Package className="w-10 h-10 text-gray-300" /></div>
-              }
-              {discount > 0 && (
-                <span className="absolute top-2 start-2 bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
-              )}
-              <QuickAdd product={product} className="absolute top-2 end-2" />
-              <div className="absolute bottom-2 inset-x-2">
-                <span className="inline-block bg-white/90 backdrop-blur text-gray-700 text-[10px] font-semibold px-2 py-0.5 rounded-full truncate max-w-full">
-                  {t(`c1_rec.${REASON_KEYS[reason ?? ''] || 'r_related'}`)}
-                </span>
-              </div>
-            </div>
-            <div className="p-3">
-              {product.brand && <p className="text-[10px] text-brand-600 font-bold mb-0.5">{product.brand}</p>}
-              <p className="text-sm font-semibold text-gray-900 line-clamp-2 leading-snug mb-2">{L(product as any, 'name')}</p>
-              <div className="flex items-baseline gap-2">
-                <span className="text-base font-black text-brand-700">{formatPrice(product.price)}</span>
-                {product.comparePrice && (
-                  <span className="text-xs text-gray-400 line-through">{formatPrice(product.comparePrice)}</span>
-                )}
-              </div>
-              <div className={`mt-1.5 text-xs font-semibold ${product.stock > 0 ? 'text-green-600' : 'text-red-500'}`}>
-                {product.stock > 0 ? t('c1_rec.inStock') : t('c1_rec.oos')}
-              </div>
-            </div>
-          </Link>
-        );
-      })}
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-3 lg:grid-cols-5">
+      {items.map(rec => <ProductTile key={rec.id} product={rec} note={t(`c1_rec.${REASON_KEYS[rec.reason ?? ''] || 'r_related'}`)} />)}
     </div>
   );
 }

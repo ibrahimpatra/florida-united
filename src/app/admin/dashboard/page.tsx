@@ -131,7 +131,7 @@ export default function AdminDashboard() {
                 </div>
               )}
             </div>
-            <p className="text-xl font-black text-gray-900">{value}</p>
+            <p className="truncate text-lg font-black tabular-nums text-gray-900 sm:text-xl" title={String(value)}>{value}</p>
             <p className="text-xs text-gray-500 mt-0.5">{label}</p>
           </Link>
         ))}

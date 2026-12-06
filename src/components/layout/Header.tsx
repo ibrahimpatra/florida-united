@@ -84,8 +84,8 @@ export function Header() {
       <header
         className={`sticky top-0 z-50 w-full transition-all duration-300 ${
           isScrolled
-            ? 'bg-white/80 backdrop-blur-xl shadow-soft border-b border-white/60'
-            : 'bg-white/95 backdrop-blur-md'
+            ? 'lg !rounded-none !border-x-0 !border-t-0'
+            : 'bg-white/90 backdrop-blur-md'
         }`}
       >
         {/* Top Bar */}
@@ -355,8 +355,8 @@ export function Header() {
                 </div>
                 {session ? (
                   <div className="mt-3 bg-white/10 rounded-2xl p-3 text-white">
-                    <p className="font-semibold text-sm">{session.user?.name}</p>
-                    <p className="text-brand-200 text-xs">{session.user?.email}</p>
+                    <p className="truncate font-semibold text-sm">{session.user?.name}</p>
+                    <p className="truncate text-brand-200 text-xs" dir="ltr" style={{ textAlign: 'start' }}>{session.user?.email}</p>
                   </div>
                 ) : (
                   <div className="mt-3 flex gap-2">

@@ -4,28 +4,26 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useStoreSettings } from '@/lib/useStoreSettings';
 import { formatPrice } from '@/lib/utils';
 
+/** One slim strip of reasons to buy: scrolls sideways on a phone, six across on a desktop. */
 export function TrustBadges() {
   const { t } = useLanguage();
   const { freeShippingThreshold } = useStoreSettings();
   const badges = [
-    { icon: Truck, title: t('c1_home.tbShip'), desc: freeShippingThreshold ? t('c1_home.tbShipDesc', { amount: formatPrice(freeShippingThreshold) }) : t('c1_home.tbShipDescNone'), color: 'text-brand-800 bg-accent-100' },
-    { icon: ShieldCheck, title: t('c1_home.tbSecure'), desc: t('c1_home.tbSecureDesc'), color: 'text-brand-800 bg-accent-100' },
-    { icon: RotateCcw, title: t('c1_home.tbReturns'), desc: t('c1_home.tbReturnsDesc'), color: 'text-brand-800 bg-accent-100' },
-    { icon: Headphones, title: t('c1_home.tbSupport'), desc: t('c1_home.tbSupportDesc'), color: 'text-brand-800 bg-accent-100' },
-    { icon: BadgeCheck, title: t('c1_home.tbGenuine'), desc: t('c1_home.tbGenuineDesc'), color: 'text-brand-800 bg-accent-100' },
-    { icon: PackageCheck, title: t('c1_home.tbFast'), desc: t('c1_home.tbFastDesc'), color: 'text-brand-800 bg-accent-100' },
+    { icon: Truck, title: t('c1_home.tbShip'), desc: freeShippingThreshold ? t('c1_home.tbShipDesc', { amount: formatPrice(freeShippingThreshold) }) : t('c1_home.tbShipDescNone') },
+    { icon: ShieldCheck, title: t('c1_home.tbSecure'), desc: t('c1_home.tbSecureDesc') },
+    { icon: RotateCcw, title: t('c1_home.tbReturns'), desc: t('c1_home.tbReturnsDesc') },
+    { icon: Headphones, title: t('c1_home.tbSupport'), desc: t('c1_home.tbSupportDesc') },
+    { icon: BadgeCheck, title: t('c1_home.tbGenuine'), desc: t('c1_home.tbGenuineDesc') },
+    { icon: PackageCheck, title: t('c1_home.tbFast'), desc: t('c1_home.tbFastDesc') },
   ];
   return (
-    <div className="container-custom mt-4 md:mt-6">
-      <div className="bg-white rounded-3xl shadow-card border border-gray-100 px-4 py-3 md:px-6">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-3 gap-y-1">
-          {badges.map(({ icon: Icon, title, desc, color }) => (
-            <div key={title} className="flex items-center gap-3 py-2">
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 ${color}`}><Icon className="w-4 h-4" /></div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-gray-800 leading-tight">{title}</p>
-                <p className="text-xs text-gray-500 leading-tight">{desc}</p>
-              </div>
+    <div className="container-wide mt-3 md:mt-4" aria-label={t('c5_home.trust')}>
+      <div className="lg rounded-3xl px-2 py-1.5">
+        <div className="flex gap-1 overflow-x-auto scrollbar-hide lg:grid lg:grid-cols-6">
+          {badges.map(({ icon: Icon, title, desc }) => (
+            <div key={title} className="flex min-w-[10.5rem] shrink-0 items-center gap-2 px-2 py-1.5 lg:min-w-0">
+              <span className="lg-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"><Icon className="h-4 w-4" /></span>
+              <span className="min-w-0"><span className="block truncate text-xs font-bold leading-tight text-gray-900">{title}</span><span className="block truncate text-[11px] leading-tight text-gray-600">{desc}</span></span>
             </div>
           ))}
         </div>

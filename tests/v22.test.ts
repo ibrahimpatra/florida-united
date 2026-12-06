@@ -88,10 +88,10 @@ test('popup picture description is kept and trimmed', () => {
 
 test('share links are real web addresses, never localhost, and use /shop/products', () => {
   const keep = process.env.NEXT_PUBLIC_APP_URL;
-  delete process.env.NEXT_PUBLIC_APP_URL; assert.equal(buildShareUrl('drill'), 'https://floridakuwait.com/shop/products/drill');
+  delete process.env.NEXT_PUBLIC_APP_URL; assert.equal(buildShareUrl('drill'), 'https://floridakuwait.com/shop/products/drill?utm_source=share');
   process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'; assert.equal(siteBase(), 'https://floridakuwait.com');
   process.env.NEXT_PUBLIC_APP_URL = 'capacitor://localhost'; assert.equal(siteBase(), 'https://floridakuwait.com');
-  process.env.NEXT_PUBLIC_APP_URL = 'https://shop.example.com/'; assert.equal(productLink('x', true), 'https://shop.example.com/ar/shop/products/x');
+  process.env.NEXT_PUBLIC_APP_URL = 'https://shop.example.com/'; assert.equal(productLink('x', true), 'https://shop.example.com/ar/shop/products/x?utm_source=share');
   if (keep === undefined) delete process.env.NEXT_PUBLIC_APP_URL; else process.env.NEXT_PUBLIC_APP_URL = keep;
 });
 
@@ -109,9 +109,9 @@ test('Arabic SEO: SPECS and products list Arabic meta as missing; the job fills 
 test('share link in a browser uses the address the visitor is on, not localhost', () => {
   const g: any = globalThis; g.window = { location: { origin: 'https://shop.example.com' } };
   process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
-  assert.equal(productLink('drill', true), 'https://shop.example.com/ar/shop/products/drill');
+  assert.equal(productLink('drill', true), 'https://shop.example.com/ar/shop/products/drill?utm_source=share');
   g.window = { location: { origin: 'http://localhost:3000' } }; delete process.env.NEXT_PUBLIC_APP_URL;
-  assert.equal(productLink('drill'), 'https://floridakuwait.com/shop/products/drill');
+  assert.equal(productLink('drill'), 'https://floridakuwait.com/shop/products/drill?utm_source=share');
   delete g.window;
 });
 

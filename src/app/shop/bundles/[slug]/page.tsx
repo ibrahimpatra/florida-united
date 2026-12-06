@@ -25,8 +25,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const img = b.image || b.items?.[0]?.image;
   return {
     title: b.metaTitle || b.name, description: desc, keywords: (b.tags || []).join(', ') || undefined,
-    openGraph: { title: b.name, description: desc, type: 'website', siteName: 'Florida Kuwait', images: img ? [{ url: `${siteBase()}/share-image/bundle-${b.id}`, width: 1200, height: 630, type: 'image/jpeg', alt: b.name }] : [] },
-    twitter: { card: 'summary_large_image', title: b.name, images: img ? [`${siteBase()}/share-image/bundle-${b.id}`] : undefined },
+    openGraph: { title: b.name, description: desc, type: 'website', siteName: 'Florida Kuwait', images: img ? [{ url: `${siteBase()}/share-image/bundle-${encodeURIComponent(b.id)}`, width: 1200, height: 630, type: 'image/jpeg', alt: b.name }] : [] },
+    twitter: { card: 'summary_large_image', title: b.name, images: img ? [`${siteBase()}/share-image/bundle-${encodeURIComponent(b.id)}`] : undefined },
     alternates: altLinks(bundlePath(b)),
   };
 }

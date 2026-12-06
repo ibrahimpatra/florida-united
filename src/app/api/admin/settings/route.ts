@@ -1,3 +1,5 @@
+import { dropCfg } from '@/lib/memo';
+import { cleanHiddenDefaults } from '@/lib/home-defaults';
 import { withLog } from '@/lib/logger';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
@@ -44,6 +46,7 @@ async function __POST(req: NextRequest) {
       data[k] = n;
     }
     for (const k of ['bulkOrderEnabled']) if (k in raw) data[k] = raw[k] === true || raw[k] === 'true';
+    if ('homeHiddenDefaults' in raw) data.homeHiddenDefaults = cleanHiddenDefaults(raw.homeHiddenDefaults);
     for (const k of STR) if (k in raw) data[k] = String(raw[k] ?? '').trim();
     if (data.email && !/^\S+@\S+\.\S+$/.test(data.email)) return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
     for (const k of ['brandColor', 'accentColor']) if (k in raw) {
@@ -55,7 +58,7 @@ async function __POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unknown payment provider.' }, { status: 400 });
     const db = getAdminDb();
     await db.doc(SETTINGS_PATH).set({ ...data, updatedAt: new Date().toISOString() }, { merge: true });
-    clearBrandCache();
+    clearBrandCache(); dropCfg();
     try { revalidatePath('/', 'layout'); } catch {}
     return NextResponse.json({ success: true });
   } catch (e) {

@@ -43,7 +43,7 @@ export function MobileNav() {
         {tabs.map(({ href, label, Icon, on, badge }) => (
           <li key={href} className={on ? 'flex-[1.8]' : 'flex-1'}>
             <Link href={href} aria-current={on ? 'page' : undefined}
-              className={`relative flex items-center justify-center gap-1.5 h-11 rounded-full text-sm font-semibold transition-all duration-200 ${on ? 'bg-white text-brand-900' : 'text-white/70 active:bg-white/10'}`}>
+              className={`relative flex items-center justify-center gap-1.5 h-11 rounded-full text-sm font-semibold transition-all duration-200 ${on ? 'lg !text-brand-900' : 'text-white/80 active:bg-white/10'}`}>
               <Icon className="w-5 h-5 shrink-0" strokeWidth={on ? 2.4 : 2} />
               {on && <span className="truncate">{label}</span>}
               {!!badge && badge > 0 && (

@@ -181,25 +181,25 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
             </button>
           </div>
           )}
-          {/* Phones: the one bottom bar for this page: save, share, WhatsApp and Add to cart with the price */}
+          {/* Phones: the one bottom bar for this page: save, share, WhatsApp, and either Add to cart or - 1 + (no price, no extra cart icon or button) */}
           <div className="md:hidden fixed inset-x-3 z-40 no-print" style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
             <div className="flex items-center gap-1 rounded-full glass-dark p-1.5">
               <button type="button" onClick={() => toggleItem(product.id)} aria-label={inWishlist ? t('c1_pd.wishlisted') : t('c1_pd.wishlist')}
-                className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition active:scale-90 ${inWishlist ? 'bg-red-500 text-white' : 'bg-white/10 text-white'}`}>
+                className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center lg-btn ${inWishlist ? 'on' : ''}`}>
                 <Heart className="w-5 h-5" fill={inWishlist ? 'currentColor' : 'none'} />
               </button>
-              <button type="button" onClick={handleShare} aria-label={t('c1_pd.share')} className="shrink-0 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center active:scale-90 transition"><Share2 className="w-5 h-5" /></button>
-              <button type="button" onClick={handleWhatsApp} aria-label={t('c1_pd.whatsapp')} className="shrink-0 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center active:scale-90 transition"><MessageCircle className="w-5 h-5" /></button>
+              <button type="button" onClick={handleShare} aria-label={t('c1_pd.share')} className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center lg-btn"><Share2 className="w-5 h-5" /></button>
+              <button type="button" onClick={handleWhatsApp} aria-label={t('c1_pd.whatsapp')} className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center lg-btn"><MessageCircle className="w-5 h-5" /></button>
               {/* Not in the cart yet: one big Add to cart button. In the cart: just  -  1  +  (no extra "go to cart" button; the cart is one tap away in the bottom bar). */}
               {stock > 0 && cartLine ? (
-                <div className="flex-1 min-w-0 flex items-center justify-between rounded-full bg-accent-500 text-brand-950 h-10 px-1" role="group" aria-label={t('c1_pd.qty') || 'Quantity'}>
+                <div className="flex-1 min-w-0 flex items-center justify-between rounded-full lg-btn on !bg-none !bg-accent-500 !text-brand-950 h-10 px-1" role="group" aria-label={t('c1_pd.qty') || 'Quantity'}>
                   <button type="button" onClick={() => updateQuantity(product.id, cartLine.quantity - 1, unitId)} className="w-12 h-10 flex items-center justify-center active:scale-90" aria-label="−"><Minus className="w-5 h-5" /></button>
                   <span className="min-w-[2rem] text-center text-base font-extrabold tabular-nums">{cartLine.quantity}</span>
                   <button type="button" onClick={() => updateQuantity(product.id, Math.min(maxQty, cartLine.quantity + 1), unitId)} disabled={cartLine.quantity >= maxQty} className="w-12 h-10 flex items-center justify-center active:scale-90 disabled:opacity-40" aria-label="+"><Plus className="w-5 h-5" /></button>
                 </div>
               ) : (
-                <button onClick={handleAddToCart} disabled={stock === 0 || adding} className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-10 rounded-full bg-accent-500 text-brand-950 font-bold text-sm whitespace-nowrap px-2 disabled:opacity-50 active:scale-[0.98] transition">
-                  {stock === 0 ? t('c1_pd.oos') : adding ? t('c1_pd.adding') : <><ShoppingCart className="w-4 h-4 shrink-0" /><span className="font-extrabold truncate">{t('c1_pd.addCart')}</span><span className="opacity-70">·</span><span className="font-extrabold truncate">{formatPrice((dealHit && !dealKeepsPrice(dealHit.deal) ? dealHit.price : unitPrice) * qty)}</span></>}
+                <button onClick={handleAddToCart} disabled={stock === 0 || adding} className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-10 rounded-full lg-btn on !bg-none !bg-accent-500 !text-brand-950 font-bold text-sm whitespace-nowrap px-2 disabled:opacity-50">
+                  {stock === 0 ? t('c1_pd.oos') : adding ? t('c1_pd.adding') : <span className="font-extrabold truncate">{t('c1_pd.addCart')}</span>}
                 </button>
               )}
             </div>
@@ -266,8 +266,8 @@ export function ProductDetailClient({ product, relatedProducts }: { product: Pro
       {relatedProducts.length > 0 && (
         <div className="mt-12">
           <h2 className="text-xl font-bold text-gray-900 mb-5">{t('c1_pd.more')}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {relatedProducts.slice(0, 4).map(p => <ProductCard key={p.id} product={p} />)}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 md:gap-3">
+            {relatedProducts.slice(0, 5).map(p => <ProductCard key={p.id} product={p} />)}
           </div>
         </div>
       )}

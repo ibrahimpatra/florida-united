@@ -16,7 +16,8 @@ export function siteBase(): string {
 
 /** Full link to a product page (the language prefix is kept when the visitor is on the Arabic site). */
 export function productLink(slug: string, ar = false): string {
-  return `${siteBase()}${ar ? '/ar' : ''}/shop/products/${slug}`;
+  // the share tag makes chat apps fetch a fresh preview instead of reusing one cached from an earlier share; the page ignores it and its canonical link stays clean
+  return `${siteBase()}${ar ? '/ar' : ''}/shop/products/${encodeURIComponent(slug)}?utm_source=share`;
 }
 
 /** Opens the phone's share sheet, or copies the link. Never throws. Returns what happened so the caller can show a message. */

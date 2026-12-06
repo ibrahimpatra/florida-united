@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { SITE_CONFIG } from './siteConfig';
 
-export interface PublicSettings { returnWindowDays: number; freeShippingThreshold: number | null; defaultShippingCost: number; codEnabled: boolean; codFee: number; bulkOrderEnabled?: boolean; usdRate: number; cardEnabled: boolean; onlineProvider?: string | null; onlineProviderName?: string | null; onlineCurrency?: string | null }
+export interface PublicSettings { returnWindowDays: number; freeShippingThreshold: number | null; defaultShippingCost: number; codEnabled: boolean; codFee: number; bulkOrderEnabled?: boolean; homeHiddenDefaults?: string[]; usdRate: number; cardEnabled: boolean; onlineProvider?: string | null; onlineProviderName?: string | null; onlineCurrency?: string | null }
 const DEFAULTS: PublicSettings = { returnWindowDays: 7, freeShippingThreshold: SITE_CONFIG.freeShippingThreshold, defaultShippingCost: SITE_CONFIG.defaultShippingCost, codEnabled: true, codFee: 0, usdRate: 3.25, cardEnabled: false };
 let cache: PublicSettings | null = null;
 let cachedAt = 0;
