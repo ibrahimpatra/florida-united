@@ -16,7 +16,7 @@ export default function AiUsagePage() {
   const max = Math.max(1, ...days.map(x => x.calls));
   const month = days.reduce((a, x) => a + x.usd, 0);
   const Card = ({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) => (
-    <div className={`card p-4 ${warn ? 'border-amber-300 bg-amber-50' : ''}`}><p className="text-xs text-gray-500">{label}</p><p className="text-2xl font-black text-gray-900 mt-1">{value}</p>{sub && <p className="text-xs text-gray-500 mt-0.5">{sub}</p>}</div>
+    <div className={`card p-4 ${warn ? 'border-amber-300 bg-amber-50' : ''}`}><p className="text-xs text-gray-500">{label}</p><p className="mt-1 truncate text-xl font-black tabular-nums text-gray-900 sm:text-2xl">{value}</p>{sub && <p className="text-xs text-gray-500 mt-0.5">{sub}</p>}</div>
   );
   return (
     <div className="p-3 sm:p-4 lg:p-5 max-w-5xl">

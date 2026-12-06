@@ -65,15 +65,15 @@ export function ProductCard({ product, showQuickView = true }: Props) {
     <article className="product-card group">
       <Link href={`/shop/products/${product.slug}`} className="block">
         {/* Image */}
-        <div className="p-2 pb-0"><div className="relative overflow-hidden bg-gray-100/80 rounded-[1.25rem] aspect-square product-image-zoom">
+        <div className="p-1.5 pb-0"><div className="relative overflow-hidden bg-gray-100/80 rounded-2xl aspect-square product-image-zoom">
           {!imgError && product.images?.[0]
             ? <CardSlides images={product.images} alt={L(product, 'name')} onError={() => setImgError(true)} />
             : <div className="w-full h-full flex items-center justify-center bg-gray-100"><Package className="w-12 h-12 text-gray-300" /></div>}
 
           {/* Badges */}
-          <div className="absolute top-2.5 start-2.5 flex flex-col gap-1.5">
+          <div className="absolute top-2 start-2 flex flex-col gap-1">
             {discount > 0 && (
-              <span className="badge text-xs font-extrabold text-white bg-gradient-to-r from-red-600 to-rose-500 shadow-sm">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
+              <span className="badge !px-2 !py-0.5 text-[11px] font-extrabold text-white bg-gradient-to-r from-red-600 to-rose-500 shadow-sm">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
             )}
             {product.isNewArrival && !discount && (
               <span className="badge bg-brand-500 text-white text-xs">{t('c1_card.new')}</span>
@@ -84,11 +84,11 @@ export function ProductCard({ product, showQuickView = true }: Props) {
           </div>
 
           {/* Action Buttons */}
-          <div className="absolute top-2.5 end-2.5 flex flex-col gap-2 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-all duration-200">
+          <div className="absolute top-2 end-2 flex flex-col gap-1.5 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-all duration-200">
             <button
               onClick={handleWishlist}
-              className={`w-9 h-9 rounded-full shadow-soft flex items-center justify-center transition-all duration-200 active:scale-90 ${
-                inWishlist ? 'bg-red-500 text-white' : 'bg-white text-gray-600 hover:bg-red-50 hover:text-red-500'
+              className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+                inWishlist ? 'lg-btn on' : 'lg-btn'
               }`}
               aria-label={inWishlist ? t('c1_card.wlRemove') : t('c1_card.wlAdd')}
             >
@@ -96,7 +96,7 @@ export function ProductCard({ product, showQuickView = true }: Props) {
             </button>
             <button
               onClick={handleShare}
-              className="hidden md:flex w-9 h-9 rounded-full shadow-soft bg-white text-gray-600 hover:bg-brand-50 hover:text-brand-700 items-center justify-center transition-all duration-200"
+              className="hidden md:flex lg-btn w-8 h-8 rounded-full items-center justify-center"
               aria-label={t('c1_card.share')}
             >
               <Share2 className="w-4 h-4" />
@@ -125,17 +125,17 @@ export function ProductCard({ product, showQuickView = true }: Props) {
         </div></div>
 
         {/* Content */}
-        <div className="px-3.5 pt-3 pb-2 md:px-4">
+        <div className="px-2.5 pt-2 pb-1.5">
           {product.brand && (
-            <p className="text-[11px] text-gray-400 font-medium mb-0.5">{product.brand}</p>
+            <p className="text-[10px] text-gray-400 font-medium leading-none mb-0.5">{product.brand}</p>
           )}
-          <h3 className="font-semibold text-gray-900 text-sm line-clamp-2 group-hover:text-brand-700 transition-colors leading-snug mb-1.5 min-h-[2.5rem]">
+          <h3 className="font-semibold text-gray-900 text-[13px] line-clamp-2 group-hover:text-brand-700 transition-colors leading-[1.15rem] mb-1 min-h-[2.3rem]">
             {L(product, 'name')}
           </h3>
 
           {/* Rating */}
           {product.totalReviews > 0 && (
-            <div className="flex items-center gap-1.5 mb-2">
+            <div className="flex items-center gap-1 mb-1">
               <div className="flex">
                 {[1, 2, 3, 4, 5].map((s) => (
                   <Star
@@ -150,7 +150,7 @@ export function ProductCard({ product, showQuickView = true }: Props) {
 
           {/* Price */}
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0">
-            <span className="text-base md:text-lg font-extrabold text-gray-900 whitespace-nowrap">{formatPrice(dealHit && !dealKeepsPrice(dealHit.deal) ? dealHit.price : product.price)}</span>
+            <span className="text-[15px] md:text-base font-extrabold text-gray-900 whitespace-nowrap">{formatPrice(dealHit && !dealKeepsPrice(dealHit.deal) ? dealHit.price : product.price)}</span>
             {dealHit && !dealKeepsPrice(dealHit.deal) && <span className="text-xs sm:text-sm text-gray-400 line-through whitespace-nowrap">{formatPrice(product.price)}</span>}
             {dealHit && dealKeepsPrice(dealHit.deal) && <span className="text-xs font-bold text-red-600">{dealRuleText(dealHit.deal, isArabic)}</span>}
             {!dealHit && product.comparePrice && (
@@ -159,25 +159,25 @@ export function ProductCard({ product, showQuickView = true }: Props) {
           </div>
 
           {/* SKU */}
-          <p className="hidden md:block text-[11px] text-gray-400 mt-1">{t('c1_card.sku')}: <span dir="ltr">{product.sku}</span></p>
+          
 
         </div>
       </Link>
 
       {/* Add to cart, or - 1 + once it is in the cart */}
-      <div className="px-3 pb-3 md:px-4 md:pb-4">
+      <div className="px-2.5 pb-2.5">
         {inCart ? (
-          <div className="flex items-center justify-center rounded-full border border-brand-100 bg-brand-50 px-2 py-1">
+          <div className="lg flex items-center justify-center rounded-full px-2 py-1">
             <QtyStepper qty={inCart.quantity} max={Math.min(inCart.stock || product.stock, MAX_QTY_PER_ITEM)} onChange={q => updateQuantity(product.id, q)} />
           </div>
         ) : (
           <button
             onClick={handleAddToCart}
             disabled={isOutOfStock || adding}
-            className={`w-full py-2.5 rounded-full text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-[0.98] ${
+            className={`w-full py-2 rounded-full text-[13px] font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-[0.98] ${
               isOutOfStock
                 ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-gradient-to-r from-brand-700 to-brand-900 text-white hover:from-brand-800 hover:to-brand-950 shadow-soft'
+                : 'lg-brand'
             }`}
           >
             {adding ? (

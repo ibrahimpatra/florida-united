@@ -1,3 +1,4 @@
+import { cleanHiddenDefaults } from '@/lib/home-defaults';
 import { returnWindowDays, DEFAULT_RETURN_DAYS } from '@/lib/returns';
 import { withLog } from '@/lib/logger';
 import { NextResponse } from 'next/server';
@@ -22,6 +23,7 @@ async function __GET() {
       codEnabled: settings.codEnabled !== false,
       codFee: settings.codFee ?? 0,
       bulkOrderEnabled: (settings as any).bulkOrderEnabled === true,
+      homeHiddenDefaults: cleanHiddenDefaults((settings as any).homeHiddenDefaults),
       usdRate: await getUsdRate(getAdminDb()),
       ...(await (async () => { const p = await onlineProvider(getAdminDb()); return { cardEnabled: !!p, onlineProvider: p?.id || null, onlineProviderName: p?.name || null, onlineCurrency: p?.currency || null }; })()),
     };

@@ -5,6 +5,8 @@ import { toast } from 'react-hot-toast';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { SeoFields, AiFillButton } from '@/components/admin/SeoFields';
 import { TranslateButton } from '@/components/admin/TranslateButton';
+import { DEFAULT_TILES } from '@/lib/home-defaults';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 const SWATCHES = ['#b91c1c', '#c2410c', '#15803d', '#1d4ed8', '#7c3aed', '#111827'];
 const EMPTY = { title: '', titleAr: '', badge: '', badgeAr: '', link: '/shop', image: '', color: '#b91c1c', isActive: true, sortOrder: 0 };
@@ -13,6 +15,15 @@ export default function AdminPromoTilesPage() {
   const [tiles, setTiles] = useState<any[]>([]);
   const [form, setForm] = useState<any | null>(null);
   const [saving, setSaving] = useState(false);
+  const { t } = useLanguage();
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => { fetch('/api/admin/settings').then(r => (r.ok ? r.json() : {})).then((d: any) => setHidden(Array.isArray(d.homeHiddenDefaults) ? d.homeHiddenDefaults : [])).catch(() => {}); }, []);
+  const toggleDefault = async (key: string) => {
+    const next = hidden.includes(key) ? hidden.filter(k => k !== key) : [...hidden, key];
+    setHidden(next);
+    const r = await fetch('/api/admin/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ homeHiddenDefaults: next }) });
+    if (!r.ok) { toast.error('Could not save'); setHidden(hidden); } else toast.success(next.includes(key) ? 'Hidden' : 'Showing');
+  };
   const load = useCallback(async () => {
     try { const r = await fetch('/api/promo-tiles?all=true', { cache: 'no-store' }); const d = await r.json(); setTiles(Array.isArray(d) ? d : []); } catch { toast.error('Could not load tiles'); }
   }, []);
@@ -84,6 +95,24 @@ export default function AdminPromoTilesPage() {
           ))}
         </div>
       )}
+      <div className="mt-6">
+        <h2 className="text-lg font-bold text-gray-900">{t('c5_home.defaultsTitle')}</h2>
+        <p className="mb-3 text-sm text-gray-500">{t('c5_home.defaultsSub')}</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {DEFAULT_TILES.map(d => { const off = hidden.includes(d.key); return (
+            <div key={d.key} className={`card overflow-hidden ${off ? 'opacity-50' : ''}`}>
+              <div className="relative flex aspect-[4/3] items-end p-2 text-white" style={{ background: d.color }}>
+                <img src={d.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+                <span className="relative text-sm font-bold">{t(d.t)}</span>
+              </div>
+              <div className="flex items-center justify-between p-2 text-xs text-gray-500">
+                <span className="truncate" dir="ltr">{d.link}</span>
+                <button onClick={() => toggleDefault(d.key)} className="p-1.5 text-gray-500 hover:text-gray-900" aria-label="Show or hide">{off ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+              </div>
+            </div>); })}
+        </div>
+      </div>
     </div>
   );
 }

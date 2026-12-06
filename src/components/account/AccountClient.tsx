@@ -26,11 +26,11 @@ export function AccountClient({ user }: { user: any }) {
     <div className="bg-gray-50 min-h-screen">
       {/* Hero */}
       <div className="bg-gradient-to-r from-brand-700 to-brand-600 text-white py-6">
-        <div className="container-custom flex items-center gap-5">
-          <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center text-2xl font-black">{user.name?.[0]||'U'}</div>
-          <div>
-            <h1 className="text-2xl font-bold font-display">{t('c2_acct.hello', { name: user.name?.split(' ')[0] || '' })}</h1>
-            <p className="text-brand-200 text-sm mt-0.5">{user.email}</p>
+        <div className="container-custom flex items-center gap-4 md:gap-5">
+          <div className="w-14 h-14 md:w-16 md:h-16 shrink-0 bg-white/20 rounded-2xl flex items-center justify-center text-2xl font-black">{user.name?.[0]||'U'}</div>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl md:text-2xl font-bold font-display">{t('c2_acct.hello', { name: user.name?.split(' ')[0] || '' })}</h1>
+            <p className="truncate text-brand-200 text-sm mt-0.5" dir="ltr" style={{ textAlign: 'start' }}>{user.email}</p>
           </div>
         </div>
       </div>
@@ -39,21 +39,21 @@ export function AccountClient({ user }: { user: any }) {
         <LoyaltyCard />
         <OffersCard />
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-4 mb-5">
           {[
             { icon: ShoppingBag, label:t('c2_acct.totalOrders'), value: orders.length, color:'text-brand-600 bg-brand-50' },
             { icon: Package, label:t('c2_acct.delivered'), value: orders.filter(o=>o.status==='delivered').length, color:'text-green-600 bg-green-50' },
             { icon: Star, label:t('c2_acct.totalSpent'), value: formatPrice(totalSpent), color:'text-amber-600 bg-amber-50' },
             { icon: Bell, label:t('c2_acct.activeOrders'), value: orders.filter(o=>!['delivered','cancelled','refunded'].includes(o.status)).length, color:'text-purple-600 bg-purple-50' },
           ].map(({icon:Icon,label,value,color})=>(
-            <div key={label} className="card p-5 flex items-center gap-4">
-              <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}><Icon className="w-5 h-5"/></div>
-              <div><p className="text-xs text-gray-500">{label}</p><p className="text-xl font-black text-gray-900">{value}</p></div>
+            <div key={label} className="card flex min-w-0 flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4 md:p-5">
+              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl md:h-11 md:w-11 ${color}`}><Icon className="h-4 w-4 md:h-5 md:w-5"/></div>
+              <div className="min-w-0"><p className="truncate text-xs text-gray-500">{label}</p><p className="whitespace-nowrap text-base font-black leading-tight tabular-nums text-gray-900 md:text-xl" dir="ltr" style={{ textAlign: 'start' }}>{value}</p></div>
             </div>
           ))}
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className="grid gap-5 lg:grid-cols-3 lg:gap-8">
           {/* Quick Nav */}
           <div className="space-y-3">
             <div className="card overflow-hidden">

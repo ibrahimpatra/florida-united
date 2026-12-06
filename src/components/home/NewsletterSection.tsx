@@ -20,20 +20,21 @@ export function NewsletterSection() {
     setLoading(false);
   };
   return (
-    <section className="py-6 bg-gradient-to-br from-brand-700 via-brand-600 to-brand-800 relative overflow-hidden">
-      <div className="relative container-custom text-center">
-        <div className="max-w-xl mx-auto">
-          <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-5"><Mail className="w-7 h-7 text-white" /></div>
-          <h2 className="text-2xl md:text-3xl font-bold text-white mb-2 font-display">{t('c1_home.nlTitle')}</h2>
-          <p className="text-brand-200 mb-5">{t('c1_home.nlSub')}</p>
-          <form onSubmit={submit} className="flex gap-2 max-w-md mx-auto">
+    <section className="container-wide mt-4 mb-4 md:mt-5">
+      <div className="lg-brand relative overflow-hidden rounded-3xl px-4 py-4 md:px-8 md:py-5">
+        <span className="pointer-events-none absolute -end-10 -top-16 h-48 w-48 rounded-full bg-accent-400/40 blur-3xl" />
+        <div className="relative flex flex-col items-start gap-3 md:flex-row md:items-center md:justify-between md:gap-8">
+          <div className="flex items-center gap-3">
+            <span className="lg-dark flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"><Mail className="h-5 w-5" /></span>
+            <div><h2 className="text-base font-extrabold leading-tight md:text-xl font-display">{t('c1_home.nlTitle')}</h2><p className="text-xs text-white/80 md:text-sm">{t('c1_home.nlSub')}</p></div>
+          </div>
+          <form onSubmit={submit} className="flex w-full gap-2 md:max-w-md">
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('c1_home.nlPlaceholder')} required dir="ltr"
-              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-white/15 backdrop-blur-sm border border-white/30 text-white placeholder-blue-200 outline-none focus:bg-white/25 text-sm" />
-            <button type="submit" disabled={loading} className="flex items-center gap-2 px-5 py-3 bg-white text-brand-700 font-bold rounded-xl hover:bg-brand-50 transition-colors disabled:opacity-70 text-sm whitespace-nowrap">
-              {loading ? <div className="w-4 h-4 border-2 border-brand-700 border-t-transparent rounded-full animate-spin" /> : <><span>{t('c1_home.nlBtn')}</span><ArrowRight className="w-4 h-4 rtl:rotate-180" /></>}
+              className="min-w-0 flex-1 rounded-xl border border-white/40 bg-white/20 px-3.5 py-2.5 text-sm text-white outline-none placeholder:text-white/70 focus:bg-white/30" />
+            <button type="submit" disabled={loading} className="lg-btn flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-70">
+              {loading ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-brand-700 border-t-transparent" /> : <><span>{t('c1_home.nlBtn')}</span><ArrowRight className="h-4 w-4 rtl:rotate-180" /></>}
             </button>
           </form>
-          <p className="text-brand-300 text-xs mt-3">{t('c1_home.nlFine')}</p>
         </div>
       </div>
     </section>

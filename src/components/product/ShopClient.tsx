@@ -191,14 +191,14 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
     setExpandedCats(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
 
   const FilterPanel = () => (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {hasFilters && (
         <button onClick={clearFilters} className="flex items-center gap-2 text-sm text-red-600 hover:text-red-700 font-semibold">
           <X className="w-4 h-4" /> {t('c1_shop.clear')}
         </button>
       )}
       <div>
-        <h3 className="font-bold text-gray-900 text-sm mb-3">{t('c1_shop.category')}</h3>
+        <h3 className="font-bold text-gray-900 text-sm mb-1.5">{t('c1_shop.category')}</h3>
         <div className="space-y-0.5">
           <label className="flex items-center gap-2 cursor-pointer py-1.5 group">
             <input type="radio" name="cat" value="" checked={!filters.categoryId}
@@ -245,7 +245,7 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
         </div>
       </div>
       <div>
-        <h3 className="font-bold text-gray-900 text-sm mb-3">{t('c1_shop.price')}</h3>
+        <h3 className="font-bold text-gray-900 text-sm mb-1.5">{t('c1_shop.price')}</h3>
         <div className="flex gap-2">
           <input type="number" placeholder={t('c1_shop.min')} value={filters.minPrice || ''}
             onChange={e => updateFilter('minPrice', e.target.value ? Number(e.target.value) : undefined)}
@@ -257,7 +257,7 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
       </div>
       {brands.length > 1 && (
         <div>
-          <h3 className="font-bold text-gray-900 text-sm mb-3">{t('c1_shop.brand')}</h3>
+          <h3 className="font-bold text-gray-900 text-sm mb-1.5">{t('c1_shop.brand')}</h3>
           <select value={filters.brand || ''} onChange={e => updateFilter('brand', e.target.value || undefined)} className="input-field text-sm py-2 px-3 w-full">
             <option value="">{t('c1_shop.allBrands')}</option>
             {brands.map(b => <option key={b.name} value={b.name}>{b.name} ({b.count})</option>)}
@@ -265,8 +265,8 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
         </div>
       )}
       <div>
-        <h3 className="font-bold text-gray-900 text-sm mb-3">{t('c1_shop.filterBy')}</h3>
-        <div className="space-y-2.5">
+        <h3 className="font-bold text-gray-900 text-sm mb-1.5">{t('c1_shop.filterBy')}</h3>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
           {[
             { key: 'inStock',      label: t('c1_shop.inStock') },
             { key: 'isOnSale',    label: t('c1_shop.onSale') },
@@ -276,7 +276,7 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
             <label key={key} className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={!!(filters as any)[key]}
                 onChange={e => updateFilter(key, e.target.checked || undefined)} className="accent-brand-600 rounded" />
-              <span className="text-sm text-gray-700">{label}</span>
+              <span className="text-[13px] leading-tight text-gray-700">{label}</span>
             </label>
           ))}
         </div>
@@ -285,25 +285,25 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
   );
 
   return (
-    <div dir={dir} className="container-custom !max-w-[1760px] py-6">
-      <div className="flex gap-6 xl:gap-8">
-        <aside className="w-64 xl:w-72 flex-shrink-0 hidden lg:block">
+    <div dir={dir} className="container-wide !max-w-[1760px] py-2.5 md:py-3">
+      <div className="flex gap-4 xl:gap-5">
+        <aside className="w-60 xl:w-64 flex-shrink-0 hidden lg:block">
           {/* stays in view while you scroll the products; a long list scrolls inside the panel (thin bar) */}
-          <div className="sticky top-28 card p-5 max-h-[calc(100vh-8rem)] overflow-y-auto thin-scroll">{FilterPanel()}</div>
+          <div className="sticky top-28 card p-4 max-h-[calc(100vh-8rem)] overflow-y-auto thin-scroll">{FilterPanel()}</div>
         </aside>
         <div className="flex-1 min-w-0">
-          <div ref={topRef} className="flex flex-wrap items-center justify-between gap-3 mb-4 scroll-mt-28">
-            <div className="flex items-center gap-3 min-w-0">
+          <div ref={topRef} className="mb-2.5 flex items-center justify-between gap-2 scroll-mt-28">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button onClick={() => setSidebarOpen(true)}
                 className="lg:hidden chip">
                 <SlidersHorizontal className="w-4 h-4" />
                 {t('c1_shop.filters')} {hasFilters && <span className="w-2 h-2 bg-brand-600 rounded-full" />}
               </button>
-              <p className="text-sm text-gray-500">{loading ? t('c1_shop.loading') : t('c1_shop.count', { n: total })}</p>
+              <p className="whitespace-nowrap text-xs text-gray-500 md:text-sm">{loading ? t('c1_shop.loading') : t('c1_shop.count', { n: total })}</p>
             </div>
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
               <select value={filters.sortBy} onChange={e => updateFilter('sortBy', e.target.value)}
-                className="min-w-[9.5rem] max-w-[14rem] sm:max-w-none text-sm font-semibold border border-gray-100 shadow-soft rounded-full ps-4 pe-8 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 cursor-pointer">
+                className="min-w-[8rem] max-w-[10.5rem] sm:max-w-none text-sm font-semibold border border-gray-100 shadow-soft rounded-full ps-3.5 pe-8 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 cursor-pointer">
                 {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{t(`c1_shop.${o.key}`)}</option>)}
               </select>
               <div className="hidden sm:flex gap-1 bg-white shadow-soft border border-gray-100 rounded-full p-1">
@@ -319,16 +319,16 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
             </div>
           </div>
           {roots.length > 0 && (
-            <div className="lg:hidden flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4 pb-3 mb-1">
+            <div className="lg:hidden flex gap-1.5 overflow-x-auto scrollbar-hide -mx-2.5 px-2.5 pb-2">
               <button onClick={() => updateFilter('categoryId', '')} className={`chip ${!filters.categoryId ? 'chip-active' : ''}`}>{t('c1_shop.allCats')}</button>
               {roots.map(r => <button key={r.id} onClick={() => updateFilter('categoryId', r.id)} className={`chip ${filters.categoryId === r.id ? 'chip-active' : ''}`}>{L(r, 'name')}</button>)}
             </div>
           )}
           {loading ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 md:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 md:gap-3">
               {Array.from({ length: 12 }).map((_, i) => (
                 <div key={i} className="card overflow-hidden">
-                  <div className="skeleton h-48 w-full" />
+                  <div className="skeleton h-40 w-full" />
                   <div className="p-4 space-y-2">
                     <div className="skeleton h-4 w-full rounded" />
                     <div className="skeleton h-4 w-3/4 rounded" />
@@ -346,7 +346,7 @@ export function ShopClient({ initialFilters = {} }: { initialFilters?: Record<st
               <button onClick={clearFilters} className="btn-primary">{t('c1_shop.clearBtn')}</button>
             </div>
           ) : (
-            <div onClickCapture={rememberPosition} className={view === 'grid' ? 'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 md:gap-5' : 'space-y-4'}>
+            <div onClickCapture={rememberPosition} className={view === 'grid' ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 md:gap-3' : 'space-y-4'}>
               {products.map(p => <ProductCard key={p.id} product={p} />)}
             </div>
           )}

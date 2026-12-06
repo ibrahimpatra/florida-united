@@ -72,8 +72,8 @@ export default function AccountSettingsPage() {
           <form onSubmit={profileForm.handleSubmit(saveProfile)} className="card p-6 space-y-5">
             <h2 className="font-bold text-gray-800 text-lg">{t('c2_set.profInfo')}</h2>
             <div className="flex items-center gap-4 pb-4 border-b border-gray-100">
-              <div className="w-16 h-16 bg-brand-100 text-brand-700 rounded-2xl flex items-center justify-center text-2xl font-black">{session.user.name?.[0] || 'U'}</div>
-              <div><p className="font-bold text-gray-900">{session.user.name}</p><p className="text-sm text-gray-500" dir="ltr">{session.user.email}</p></div>
+              <div className="w-16 h-16 shrink-0 bg-brand-100 text-brand-700 rounded-2xl flex items-center justify-center text-2xl font-black">{session.user.name?.[0] || 'U'}</div>
+              <div className="min-w-0"><p className="truncate font-bold text-gray-900">{session.user.name}</p><p className="truncate text-sm text-gray-500" dir="ltr" style={{ textAlign: 'start' }}>{session.user.email}</p></div>
             </div>
             <div><label className="label">{t('c2_set.fullName')}</label><input {...profileForm.register('name', { required: true })} className="input-field" /></div>
             <div><label className="label">{t('c2_set.email')}</label><input {...profileForm.register('email')} type="email" disabled dir="ltr" className="input-field opacity-60 cursor-not-allowed" title={t('c2_set.emailLocked')} /></div>

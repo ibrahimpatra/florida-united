@@ -63,8 +63,8 @@ export function CartPageClient() {
         <div className="lg:col-span-2 space-y-4">
           <CartNudges items={items} lines={dp.lines} saving={dp.saving} />
           {allItems.map(item=>(
-            <div key={`${item.productId}-${item.variantId}`} className={`card p-4 flex gap-4 ${item.unavailable ? 'opacity-60' : ''}`}>
-              <div className="w-20 h-20 bg-gray-100 rounded-xl overflow-hidden flex-shrink-0">
+            <div key={`${item.productId}-${item.variantId}`} className={`card p-3 sm:p-4 flex gap-3 sm:gap-4 ${item.unavailable ? 'opacity-60' : ''}`}>
+              <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gray-100 rounded-xl overflow-hidden flex-shrink-0">
                 {item.image && <img src={item.image} alt={L(item as any, 'name')} className="w-full h-full object-cover"/>}
               </div>
               <div className="flex-1 min-w-0">
@@ -72,14 +72,14 @@ export function CartPageClient() {
                 {item.variantName && <p className="text-xs text-gray-500 mt-0.5">{L(item as any, 'variantName')}</p>}
                 <p className="text-xs text-gray-400 font-mono mt-0.5">{t('c1_cart2.sku')}: <span dir="ltr">{item.sku}</span></p>
                 {item.unavailable && <p className="text-xs font-semibold text-red-600 mt-1">{t('c1_pd.oos')}</p>}
-                <div className="flex items-center justify-between mt-3">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                   {item.unavailable ? <span /> : <div className="flex items-center gap-1.5">
                     <button onClick={()=>updateQuantity(item.productId,item.quantity-1,item.variantId)} className="w-7 h-7 rounded-lg border border-gray-200 hover:border-brand-300 flex items-center justify-center transition-colors"><Minus className="w-3 h-3"/></button>
                     <span className="text-sm font-bold w-8 text-center">{item.quantity}</span>
                     <button onClick={()=>updateQuantity(item.productId,item.quantity+1,item.variantId)} disabled={item.quantity>=Math.min(item.stock, MAX_QTY_PER_ITEM)} className="w-7 h-7 rounded-lg border border-gray-200 hover:border-brand-300 flex items-center justify-center transition-colors disabled:opacity-40"><Plus className="w-3 h-3"/></button>
                   </div>}
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-brand-700 text-end">{(dp.lines.find(l => l.item === item)?.saving || 0) > 0 && <span className="block text-xs font-normal text-gray-400 line-through">{formatPrice(item.price*item.quantity)}</span>}{formatPrice(dp.lines.find(l => l.item === item)?.total ?? item.price*item.quantity)}</span>
+                  <div className="ms-auto flex items-center gap-1.5 sm:gap-3">
+                    <span className="whitespace-nowrap font-bold text-brand-700 text-end tabular-nums">{(dp.lines.find(l => l.item === item)?.saving || 0) > 0 && <span className="block text-xs font-normal text-gray-400 line-through">{formatPrice(item.price*item.quantity)}</span>}{formatPrice(dp.lines.find(l => l.item === item)?.total ?? item.price*item.quantity)}</span>
                     <button onClick={()=>{removeItem(item.productId,item.variantId);toast.success(t('c1_cart2.removed'));}} aria-label={t('c1_cart2.removeAria')} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"><Trash2 className="w-4 h-4"/></button>
                   </div>
                 </div>

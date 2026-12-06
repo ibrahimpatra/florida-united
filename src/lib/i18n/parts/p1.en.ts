@@ -1,5 +1,15 @@
 // Generated dictionary part p1 (English).
 export const p1En = {
+  c5_home: {
+    allCats: "All categories", popular: "Popular categories", dealsDay: "Deals of the day", dealsDaySub: "Live offers, while they last",
+    topPicks: "Top picks", topPicksSub: "Best sellers from our catalog", justIn: "Just in", justInSub: "Fresh in the store",
+    shopNow: "Shop now", seeAll: "See all", shopCat: "Shop {name}", freeDel: "Free delivery", freeDelOver: "On orders over {amount}", freeDelAll: "On selected items",
+    helpTitle: "Need help choosing?", helpSub: "Ask us for advice or a quote", helpBtn: "Contact us", tilesAria: "Featured collections",
+    prev: "Previous", next: "Next", trust: "Why shop with us", brandsAria: "Brands",
+    d1: "Hand tools", d1b: "Best sellers", d2: "Electrical", d2b: "Cables, lights, switches", d3: "Safety gear", d3b: "Work protected",
+    d4: "Plumbing", d4b: "Pipes and fittings", d5: "Paint and finish", d5b: "Colour your space", d6: "Lighting", d6b: "Bright ideas",
+    defaultsTitle: "Built-in tiles", defaultsSub: "These ship with the store so the home page is never empty. Hide any you do not want; your own tiles show first.",
+  },
   c1_home: {
     announce: "Summer sale: up to 40% off electrical supplies",
     shopDeals: "Shop deals",

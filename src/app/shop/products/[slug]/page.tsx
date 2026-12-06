@@ -28,11 +28,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title: product.name,
       description: product.shortDescription || stripHtml(product.description || '').slice(0,160),
-      images: product.images?.length ? [{ url: `${siteBase()}/share-image/${product.slug}`, width: 1200, height: 630, type: 'image/jpeg', alt: product.name }] : [],
+      images: product.images?.length ? [{ url: `${siteBase()}/share-image/${encodeURIComponent(product.slug)}`, width: 1200, height: 630, type: 'image/jpeg', alt: product.name }] : [],
       type: 'website',
       siteName: 'Florida Kuwait',
     },
-    twitter: { card: 'summary_large_image', title: product.name, images: product.images?.length ? [`${siteBase()}/share-image/${product.slug}`] : undefined },
+    twitter: { card: 'summary_large_image', title: product.name, images: product.images?.length ? [`${siteBase()}/share-image/${encodeURIComponent(product.slug)}`] : undefined },
     alternates: altLinks(`/shop/products/${product.slug}`),
   };
 }
