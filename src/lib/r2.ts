@@ -35,7 +35,7 @@ export async function deleteFromR2(url: string): Promise<boolean> {
   const fixed = fixImageUrl(String(url || ''));
   if (typeof fixed !== 'string' || !fixed.startsWith('/media/')) return false;
   const key = decodeURIComponent(fixed.slice(7).split('?')[0]);
-  if (!/^(products|categories|banners|bundles|uploads|brand|brands|returns)\/[A-Za-z0-9._-]+$/.test(key)) return false;
+  if (!/^(products|categories|banners|bundles|uploads|brand|brands|returns(?:\/[A-Za-z0-9_-]+)?)\/[A-Za-z0-9._-]+$/.test(key)) return false;
   await getClient().send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET!, Key: key }));
   return true;
 }

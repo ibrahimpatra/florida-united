@@ -8,7 +8,7 @@ import { formatPrice } from '@/lib/utils';
 
 interface Slide { alt?: string; mode?: 'background' | 'side'; id: string; bg?: string; image?: string; badge?: string; title: string; subtitle?: string; description?: string; cta?: string; ctaLink: string; cta2?: string; cta2Link?: string }
 
-const GRADS = ['from-brand-900 to-brand-800', 'from-brand-950 to-brand-800', 'from-brand-800 to-brand-900'];
+const GRADS = ['from-brand-800 to-brand-800', 'from-brand-900 to-brand-900', 'from-brand-700 to-brand-700'];
 
 export function HeroBanner() {
   const { t, L, lang } = useLanguage();
@@ -43,7 +43,7 @@ export function HeroBanner() {
   const th = settings.freeShippingThreshold;
 
   return (
-    <div className={`relative h-full min-h-[15rem] overflow-hidden rounded-3xl bg-gradient-to-br md:min-h-[21rem] ${slide.bg} shadow-card transition-colors duration-700`}>
+    <div className={`relative h-full min-h-[15rem] overflow-hidden rounded-xl bg-gradient-to-br md:min-h-[21rem] ${slide.bg} transition-colors duration-700`}>
       {slide.image && slide.mode !== 'side' && (
         <>
           <div role="img" aria-label={slide.alt} className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${slide.image}")` }} />
@@ -59,13 +59,13 @@ export function HeroBanner() {
             {slide.subtitle && <p className="text-white/85 font-medium mb-3 text-sm md:text-base">{slide.subtitle}</p>}
             {slide.description && <p className="text-white/70 text-sm mb-4 leading-relaxed max-w-lg hidden sm:block">{slide.description}</p>}
             <div className="flex flex-wrap gap-3">
-              {slide.cta && <Link href={slide.ctaLink} className="lg-btn on !bg-none !bg-accent-500 !text-brand-950 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-full">{slide.cta}</Link>}
-              {slide.cta2 && <Link href={slide.cta2Link || '/shop'} className="lg-dark inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-full">{slide.cta2}</Link>}
+              {slide.cta && <Link href={slide.ctaLink} className="lg-btn on !bg-none !bg-accent-500 !text-brand-950 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-lg">{slide.cta}</Link>}
+              {slide.cta2 && <Link href={slide.cta2Link || '/shop'} className="lg-dark inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg">{slide.cta2}</Link>}
             </div>
             <div className="mt-4 hidden flex-wrap gap-2 text-xs font-semibold text-white md:flex">
-              {th ? <span className="inline-flex items-center gap-1.5 lg-dark rounded-full px-3 py-1.5"><Truck className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroShip', { amount: formatPrice(th) })}</span> : null}
-              <span className="inline-flex items-center gap-1.5 lg-dark rounded-full px-3 py-1.5"><RotateCcw className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroReturns')}</span>
-              <span className="inline-flex items-center gap-1.5 lg-dark rounded-full px-3 py-1.5"><ShieldCheck className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroSecure')}</span>
+              {th ? <span className="inline-flex items-center gap-1.5 lg-dark rounded-lg px-3 py-1.5"><Truck className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroShip', { amount: formatPrice(th) })}</span> : null}
+              <span className="inline-flex items-center gap-1.5 lg-dark rounded-lg px-3 py-1.5"><RotateCcw className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroReturns')}</span>
+              <span className="inline-flex items-center gap-1.5 lg-dark rounded-lg px-3 py-1.5"><ShieldCheck className="w-3.5 h-3.5 text-accent-400" />{t('c1_home.heroSecure')}</span>
             </div>
           </div>
 

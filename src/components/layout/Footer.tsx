@@ -19,7 +19,7 @@ export function Footer() {
     cachedJson<any[]>('/api/categories').then((d: any[]) => setCats((Array.isArray(d) ? d : []).filter(c => c.isActive !== false && !c.parentId).slice(0, 6))).catch(() => {});
   }, []);
   return (
-    <footer dir={dir} className="bg-brand-950 text-gray-300 rounded-t-[2rem] md:rounded-t-[2.5rem] mt-10 overflow-hidden">
+    <footer dir={dir} className="bg-brand-950 text-gray-300 mt-10 overflow-hidden">
       {/* Main Footer */}
       <div className="container-custom py-10 md:py-14">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">

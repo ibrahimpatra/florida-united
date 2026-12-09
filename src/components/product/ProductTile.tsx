@@ -31,8 +31,8 @@ export function ProductTile({ product, className = '', note }: { product: any; c
           {product.images?.[0]
             ? <img src={product.images[0]} alt={L(product, 'name')} loading="lazy" className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${oos ? 'opacity-50' : ''}`} />
             : <div className="flex h-full w-full items-center justify-center"><Package className="h-9 w-9 text-gray-300" /></div>}
-          {off > 0 && <span className="absolute start-1.5 top-1.5 rounded-full bg-gradient-to-r from-red-600 to-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow">{isArabic ? `${off}%-` : `-${off}%`}</span>}
-          {!off && product.isNewArrival && <span className="absolute start-1.5 top-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white shadow">{t('c1_card.new')}</span>}
+          {off > 0 && <span className="absolute start-1.5 top-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">{isArabic ? `${off}%-` : `-${off}%`}</span>}
+          {!off && product.isNewArrival && <span className="absolute start-1.5 top-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{t('c1_card.new')}</span>}
           <button type="button" aria-label={wl ? t('c1_card.wlRemove') : t('c1_card.wlAdd')}
             onClick={e => { e.preventDefault(); e.stopPropagation(); const added = toggleItem(product.id); toast.success(added ? t('c1_card.wlAdded') : t('c1_card.wlRemoved')); }}
             className={`lg-btn absolute end-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full ${wl ? 'on' : ''}`}><Heart className="h-3.5 w-3.5" fill={wl ? 'currentColor' : 'none'} /></button>

@@ -28,8 +28,8 @@ export function BusyProvider({ children }: { children: ReactNode }) {
     <BusyCtx.Provider value={{ start, run }}>
       {children}
       {labels.length > 0 && (
-        <div className="fixed inset-0 z-[200] bg-gray-900/35 backdrop-blur-sm flex items-center justify-center p-6" role="status" aria-live="polite" aria-busy="true">
-          <div className="rounded-3xl border border-white/60 bg-white/80 backdrop-blur-xl shadow-2xl px-7 py-6 min-w-[200px] max-w-xs"><FunLoader label={label} /></div>
+        <div className="fixed inset-0 z-[200] bg-gray-900/35 flex items-center justify-center p-6" role="status" aria-live="polite" aria-busy="true">
+          <div className="rounded-3xl border border-white/60 bg-white shadow-lg px-7 py-6 min-w-[200px] max-w-xs"><FunLoader label={label} /></div>
         </div>
       )}
     </BusyCtx.Provider>

@@ -68,7 +68,7 @@ export function SearchModal({ isOpen, onClose }: Props) {
 
   return (
     <div dir={dir} className="fixed inset-0 z-[100] flex items-start justify-center pt-16 px-4" role="dialog" aria-label={t('c1_search.dialog')}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-scale-in">
         <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-100">
           <Search className="w-5 h-5 text-gray-400 flex-shrink-0" />

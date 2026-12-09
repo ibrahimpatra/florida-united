@@ -16,7 +16,7 @@ export function AdminTopBar({ user, isSuper }: { user: any; isSuper: boolean }) 
   const here = findNav(path);
   useEffect(() => { if (here) rememberAdminPage(here.item.href); }, [here?.item.href]);  // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <header className="flex-shrink-0 bg-white/90 backdrop-blur-xl text-gray-900 flex items-center gap-2 sm:gap-3 px-3 sm:px-5 h-14 z-30 shadow-soft">
+    <header className="flex-shrink-0 bg-white/90 text-gray-900 flex items-center gap-2 sm:gap-3 px-3 sm:px-5 h-14 z-30 shadow-soft">
       <Link href="/admin" aria-label="Admin menu" className="w-10 h-10 -ms-1 inline-flex items-center justify-center rounded-full bg-brand-800 text-white hover:bg-brand-900 shadow-soft active:scale-95 transition"><LayoutGrid className="w-5 h-5" /></Link>
       <Link href="/admin" className="hidden sm:flex items-center gap-2 text-sm font-bold">
         <span className="w-8 h-8 bg-brand-700 rounded-xl flex items-center justify-center text-[10px] text-white"><BrandMark /></span>{brand.name}

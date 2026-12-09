@@ -62,7 +62,7 @@ export function DealsHero() {
   const chips = [freeShippingThreshold ? t('c1_page.dealsShip', { amount: formatPrice(freeShippingThreshold) }) : '', t('c1_page.dealsRet'), t('c1_page.dealsQ')].filter(Boolean);
   return (
     <div className="container-wide !max-w-[1760px] pt-2 md:pt-3">
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-900 to-brand-700 px-4 py-3 text-white shadow-card md:rounded-3xl md:px-6 md:py-4"><div className="hero-art" aria-hidden="true"><span className="aurora a1" /><span className="aurora a2" /></div>
+      <div className="relative overflow-hidden rounded-xl bg-brand-800 px-4 py-3 text-white md:px-6 md:py-4"><div className="hero-art" aria-hidden="true"><span className="aurora a1" /><span className="aurora a2" /></div>
         <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="min-w-0"><h1 className="text-xl font-black leading-tight font-display md:text-3xl">{t('c1_page.dealsTitle')}</h1>
             <p className="line-clamp-1 text-sm text-brand-100">{t('c1_page.dealsSub')}</p></div>

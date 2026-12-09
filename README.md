@@ -398,6 +398,14 @@ A new look for every customer-facing page. No logic, server, database or env cha
 - v29h listing pages: shop, category, brand, deals and search headers are now one slim line (small breadcrumb + title, deals banner about a third of its old height), the toolbar is one row (Filters, count, sort; view switch on desktop), category chips sit directly under it, page padding is tighter and the filter side panel is more compact (smaller gaps, filter tick-boxes two per row). Products start in the first screen on phone and desktop. All these pages share ShopClient, so every listing gets it.
 - v29i liquid glass (iOS 26 look): globals.css .lg / .lg-dark / .lg-brand / .lg-btn now share one rim recipe (bright curved arc on the top edge, light inner edge top and bottom, faint blue left / warm right fringe, pearly sheen); everyday buttons (.btn-*, .chip, .icon-btn, active nav links, header cart) use it too. The phone bottom bar is a dark glass pill (.lg-bar) with five equal tabs and a clear glass lens (.lens) that glides to the active tab with a small overshoot (RTL aware, respects reduced motion). CSS cannot truly bend the page behind glass the way iOS does, so the lens brightens and colour-boosts what is behind it instead.
 
+## v30 simple look and security
+
+The whole app now uses a plain, flat style (white surfaces, thin borders, small corners, one solid colour for buttons, no glass, blur, glow or gradients on controls). Old class names such as `lg`, `lg-btn` and `glass` still exist but are plain surfaces, so nothing breaks. Mobile tab bar is a normal white bar with a coloured active tab. Home page keeps all its sections.
+
+Return photos are private: stored under returns/<customer id>/ and served by /media only to that customer and to admins (never cached publicly). Anyone else gets a 404, even with the exact link.
+
+Security: uploads check the file's real bytes (JPEG, PNG, GIF, WebP only), re-encode every picture (removes hidden data and location tags), use unguessable file names and are limited per user per hour (12 for customers). The public payment return link only accepts valid order ids, is rate limited, still confirms payment server to server, and only shows the order number to the signed-in owner.
+
 ## Environments (test branches vs production)
 
 No custom domain needed. Production = your production branch (the one Vercel deploys to the main URL). Every `Vn` branch (V1, V2, V3...) is a test site on its own Vercel URL, using a separate test database. When you get a domain, only step 8 below changes.
