@@ -1,3 +1,4 @@
+import { EnvBadge } from '@/components/layout/EnvBadge';
 import type { Metadata, Viewport } from 'next';
 import '../styles/globals.css';
 import { Providers } from '@/components/layout/Providers';
@@ -75,6 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
           <AgentChat />
           <AdminErrorTray />
+          <EnvBadge />
           <Toaster
             position="top-center"
             toastOptions={{ duration: 3000, style: { borderRadius: '12px', fontWeight: 600 } }}

@@ -3,6 +3,8 @@
 let r2Host = null;
 try { if (process.env.R2_PUBLIC_URL) r2Host = new URL(/^https?:\/\//i.test(process.env.R2_PUBLIC_URL.trim()) ? process.env.R2_PUBLIC_URL.trim() : 'https://' + process.env.R2_PUBLIC_URL.trim()).hostname; } catch (e) {}
 const nextConfig = {
+  // lets APP_ENV (server name) reach the browser too, so the test-site badge follows the same override
+  env: { NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV || process.env.APP_ENV || "" },
   // Suppress font stylesheet fetch warnings during build (fonts load at runtime)
   optimizeFonts: false,
   // Tell Next.js to bundle firebase-admin and grpc modules server-side only
@@ -64,6 +66,8 @@ const nextConfig = {
           { key: 'X-Content-Type-Options',    value: 'nosniff' },
           { key: 'Referrer-Policy',           value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy',        value: 'camera=(), microphone=(), geolocation=()' },
+          // dev / staging builds are never indexed (VERCEL_ENV / APP_ENV are read when that environment is built)
+          ...(((process.env.APP_ENV || process.env.VERCEL_ENV || '') && !/^prod/i.test(process.env.APP_ENV || process.env.VERCEL_ENV || '')) ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : []),
         ],
       },
       // private/admin APIs are never cached; the public read-only ones set their own short s-maxage so Vercel's edge answers repeat visitors

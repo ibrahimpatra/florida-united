@@ -18,6 +18,7 @@ const emailHost = process.env.EMAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail
 const emailPort = parseInt(process.env.EMAIL_PORT || process.env.SMTP_PORT || '587');
 
 import { log } from './logger';
+import { outboundTarget, appEnv } from './app-env';
 const transporter = nodemailer.createTransport({
   host: emailHost,
   port: emailPort,
@@ -30,6 +31,10 @@ const transporter = nodemailer.createTransport({
 /** Every email goes through here so a failure is always logged with who and why. */
 async function sendMailLogged(opts: any) {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) { log.warn('email', 'not sent - EMAIL_USER / EMAIL_PASSWORD are not set', { to: opts?.to, subject: opts?.subject }); return; }
+  // dev / staging never e-mails real customers: it goes to DEV_MAIL_SINK, or is skipped
+  const out = outboundTarget('email', String(opts?.to || ''));
+  if (!out.send) { log.warn('email', `skipped on ${appEnv()} (no DEV_MAIL_SINK set)`, { to: opts?.to, subject: opts?.subject }); return; }
+  if (out.redirected) opts = { ...opts, to: out.to, subject: `[${appEnv().toUpperCase()}] ${opts?.subject || ''} (for ${opts?.to})` };
   try { return await transporter.sendMail(opts); }
   catch (e: any) { log.error('email', 'send FAILED', { to: opts?.to, subject: opts?.subject, error: e?.message, code: e?.code }); throw e; }
 }

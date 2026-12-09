@@ -2,7 +2,8 @@ import type { PaymentProvider } from './types';
 
 /** Tap Payments (Kuwait). Charged in KWD. Env: TAP_SECRET_KEY (sk_test_... or sk_live_...). */
 const BASE = 'https://api.tap.company/v2';
-const key = () => process.env.TAP_SECRET_KEY || '';
+import { liveKeyProblem } from '@/lib/app-env';
+const key = () => { const k = process.env.TAP_SECRET_KEY || ''; const bad = liveKeyProblem('TAP_SECRET_KEY', k); if (bad) throw new Error(bad); return k; };
 
 async function tap(path: string, init?: RequestInit) {
   const res = await fetch(`${BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${key()}`, 'Content-Type': 'application/json', ...(init?.headers || {}) } });

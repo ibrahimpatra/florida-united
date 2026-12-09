@@ -15,7 +15,8 @@ export async function register() {
     ['NEXTAUTH_SECRET (login will fail)', ['NEXTAUTH_SECRET']],
     ['NEXTAUTH_URL', ['NEXTAUTH_URL']],
   ];
-  const missing = required.filter(([, names]) => !has(...names)).map(([label]) => label);
+  // on Vercel, NextAuth works out its own address, so NEXTAUTH_URL is only needed once there is a custom domain
+  const missing = required.filter(([label, names]) => !(process.env.VERCEL && label === 'NEXTAUTH_URL') && !has(...names)).map(([label]) => label);
   if (missing.length) log.error('Missing required settings (the app will not work until these are set)', { missing });
 
   const optional: [string, string[]][] = [

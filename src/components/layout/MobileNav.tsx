@@ -13,7 +13,7 @@ const HIDE = ['/admin', '/checkout', '/auth', '/order-success'];
 /** Product pages show their own bottom bar (price + Add to cart) instead of the tabs */
 const OWN_BAR = ['/shop/products'];
 
-/** Floating bottom bar for phones: Home, Shop, Cart, Saved, Account. The tab you are on opens up to show its name. */
+/** Floating bottom bar for phones: Home, Shop, Cart, Saved, Account. A clear glass lens glides to the tab you are on. */
 export function MobileNav() {
   const raw = usePathname() || '/';
   const path = raw.replace(/^\/ar(?=\/|$)/, '') || '/';
@@ -37,23 +37,28 @@ export function MobileNav() {
     { href: '/account/wishlist', label: t('bnav.saved'), Icon: Heart, on: path.startsWith('/account/wishlist'), badge: saved },
     { href: session ? '/account' : '/auth/login', label: t('bnav.account'), Icon: User, on: (path.startsWith('/account') && !path.startsWith('/account/wishlist')) || path.startsWith('/auth') },
   ];
+  const idx = Math.max(0, tabs.findIndex(x => x.on));
+  const anyOn = tabs.some(x => x.on);
+  const d = dir === 'rtl' ? -1 : 1;
   return (
     <nav dir={dir} aria-label="Main" className="md:hidden fixed inset-x-3 z-40 no-print" style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
-      <ul className="mx-auto max-w-md flex items-center justify-between gap-1 rounded-full glass-dark p-1.5">
-        {tabs.map(({ href, label, Icon, on, badge }) => (
-          <li key={href} className={on ? 'flex-[1.8]' : 'flex-1'}>
-            <Link href={href} aria-current={on ? 'page' : undefined}
-              className={`relative flex items-center justify-center gap-1.5 h-11 rounded-full text-sm font-semibold transition-all duration-200 ${on ? 'lg !text-brand-900' : 'text-white/80 active:bg-white/10'}`}>
-              <Icon className="w-5 h-5 shrink-0" strokeWidth={on ? 2.4 : 2} />
-              {on && <span className="truncate">{label}</span>}
-              {!!badge && badge > 0 && (
-                <span className={`absolute top-0.5 ${on ? 'end-2' : 'end-1.5'} min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-accent-500 text-brand-950 text-[10px] font-extrabold flex items-center justify-center`}>{badge > 9 ? '9+' : badge}</span>
-              )}
-              {!on && <span className="sr-only">{label}</span>}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="mx-auto max-w-md rounded-full lg-bar p-1.5">
+        <ul className="relative grid grid-cols-5">
+          {anyOn && <span aria-hidden className="lens top-0 h-full w-1/5 start-0" style={{ transform: `translateX(${idx * d * 100}%) scale(1.06)` }} />}
+          {tabs.map(({ href, label, Icon, on, badge }) => (
+            <li key={href} className="relative z-10">
+              <Link href={href} aria-current={on ? 'page' : undefined}
+                className={`relative flex h-[3.1rem] flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-200 active:scale-90 ${on ? 'text-white' : 'text-white/65'}`}>
+                <Icon className="h-[1.2rem] w-[1.2rem] shrink-0" strokeWidth={on ? 2.4 : 2} />
+                <span className="max-w-full truncate px-0.5 text-[10px] font-semibold leading-none">{label}</span>
+                {!!badge && badge > 0 && (
+                  <span className="absolute end-3 top-1 flex h-[1.05rem] min-w-[1.05rem] items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-extrabold text-brand-950 shadow">{badge > 9 ? '9+' : badge}</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </nav>
   );
 }

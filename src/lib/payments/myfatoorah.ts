@@ -4,7 +4,12 @@ import type { PaymentProvider } from './types';
  * MyFatoorah (Kuwait). Charged in KWD.
  * Env: MYFATOORAH_API_KEY (token), MYFATOORAH_BASE_URL (default https://api.myfatoorah.com; test: https://apitest.myfatoorah.com)
  */
-const base = () => (process.env.MYFATOORAH_BASE_URL || 'https://api.myfatoorah.com').replace(/\/$/, '');
+import { isProd, appEnv } from '@/lib/app-env';
+const base = () => {
+  const u = (process.env.MYFATOORAH_BASE_URL || 'https://api.myfatoorah.com').replace(/\/$/, '');
+  if (!isProd() && /^https:\/\/api\.myfatoorah\.com/.test(u)) throw new Error(`MYFATOORAH_BASE_URL is the LIVE address but this is the ${appEnv()} site. Use https://apitest.myfatoorah.com here.`);
+  return u;
+};
 const key = () => process.env.MYFATOORAH_API_KEY || '';
 
 async function mf(path: string, body: any) {
