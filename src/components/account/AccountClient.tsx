@@ -25,7 +25,7 @@ export function AccountClient({ user }: { user: any }) {
   return (
     <div className="bg-gray-50 min-h-screen">
       {/* Hero */}
-      <div className="bg-gradient-to-r from-brand-700 to-brand-600 text-white py-6">
+      <div className="bg-brand-800 text-white py-6">
         <div className="container-custom flex items-center gap-4 md:gap-5">
           <div className="w-14 h-14 md:w-16 md:h-16 shrink-0 bg-white/20 rounded-2xl flex items-center justify-center text-2xl font-black">{user.name?.[0]||'U'}</div>
           <div className="min-w-0">

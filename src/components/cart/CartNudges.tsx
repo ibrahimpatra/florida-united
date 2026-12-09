@@ -29,7 +29,7 @@ export function CartNudges({ items, lines, saving }: { items: CartItem[]; lines:
     const h = nextRuleHint(deals, { productId: it.productId, categoryId: it.categoryId, price: it.price, quantity: it.quantity, bundleItems: it.productId.startsWith('bundle:') ? [] : undefined }, now);
     if (!h || it.quantity + h.need > it.stock) continue;
     out.push(
-      <div key={'r' + it.productId + (it.variantId || '')} className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 backdrop-blur px-3 py-2.5">
+      <div key={'r' + it.productId + (it.variantId || '')} className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3 py-2.5">
         <Gift className="w-5 h-5 shrink-0 text-emerald-600" />
         <p className="flex-1 min-w-0 text-sm text-emerald-900">{ar ? `أضف ${h.need} إضافي من ${L(it as any, 'name')} واحصل على` : `Add ${h.need} more ${L(it as any, 'name')} to get`} <b>{dealRuleText(h.deal, ar)}</b></p>
         <button type="button" onClick={() => { addMore(it.productId, it.quantity + h.need, it.variantId); playSound('add'); }} className="shrink-0 rounded-full bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 active:scale-95">{ar ? `+${h.need}` : `Add ${h.need}`}</button>
@@ -40,7 +40,7 @@ export function CartNudges({ items, lines, saving }: { items: CartItem[]; lines:
   if (ends) {
     const left = Math.floor((ends - now) / 1000);
     out.push(
-      <div key="t" className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/80 backdrop-blur px-3 py-2.5">
+      <div key="t" className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/80 px-3 py-2.5">
         <Timer className="w-5 h-5 shrink-0 text-rose-600" />
         <p className="flex-1 text-sm text-rose-900">{ar ? 'ينتهي العرض خلال' : 'Your offer ends in'} <b className="tabular-nums" dir="ltr">{pad(Math.floor(left / 3600))}:{pad(Math.floor(left % 3600 / 60))}:{pad(left % 60)}</b></p>
       </div>);
@@ -48,13 +48,13 @@ export function CartNudges({ items, lines, saving }: { items: CartItem[]; lines:
   // 3. real low stock
   const low = items.filter(i => !i.unavailable && i.stock > 0 && i.stock <= 3)[0];
   if (low) out.push(
-    <div key="s" className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 backdrop-blur px-3 py-2.5">
+    <div key="s" className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-3 py-2.5">
       <Flame className="w-5 h-5 shrink-0 text-amber-600" />
       <p className="flex-1 text-sm text-amber-900">{ar ? `بقي ${low.stock} فقط من ${L(low as any, 'name')}` : <>Only <b>{low.stock}</b> left of {L(low as any, 'name')}</>}</p>
     </div>);
   // 4. real saving
   if (saving > 0) out.push(
-    <div key="v" className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/80 backdrop-blur px-3 py-2.5">
+    <div key="v" className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/80 px-3 py-2.5">
       <TrendingDown className="w-5 h-5 shrink-0 text-brand-600" />
       <p className="flex-1 text-sm text-brand-900">{ar ? 'أنت توفر' : "You're saving"} <b>{formatPrice(round3(saving))}</b> {ar ? 'في هذا الطلب' : 'on this order'}</p>
     </div>);

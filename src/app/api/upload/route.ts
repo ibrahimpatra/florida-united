@@ -5,6 +5,9 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getAdminStorage } from '@/lib/firebase-admin';
 import sharp from 'sharp';
+import { randomBytes } from 'crypto';
+import { sniff } from '@/lib/image-sniff';
+import { limited } from '@/lib/rate-limit';
 import { r2Enabled, uploadToR2, deleteFromR2 } from '@/lib/r2';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +25,9 @@ async function __POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: 'Please sign in to upload files.' }, { status: 401 });
   const isAdmin = String(session.user.role).toLowerCase() === 'admin';
+  // a customer needs a few return photos at most; an admin loads whole catalogues
+  if (limited(`upload:${session.user.id}`, isAdmin ? 600 : 12, 60 * 60_000)) return NextResponse.json({ error: 'Too many uploads. Please try again later.' }, { status: 429 });
+  if (Number(req.headers.get('content-length') || 0) > MAX_BYTES * 1.5) return NextResponse.json({ error: 'File too large (max 5 MB).' }, { status: 413 });
 
   try {
     let buffer: Buffer, type: string, folder: string;
@@ -40,7 +46,10 @@ async function __POST(req: NextRequest) {
       type = file.type; fd0 = fd; buffer = Buffer.from(await file.arrayBuffer()); folder = String(fd.get('folder') || 'uploads');
     }
 
-    if (!TYPES[type]) return NextResponse.json({ error: 'Only JPG, PNG, WebP or GIF images are allowed.' }, { status: 400 });
+    // never trust the type the browser claims: read the file's own first bytes
+    const real = sniff(buffer);
+    if (!real || !TYPES[real]) return NextResponse.json({ error: 'Only JPG, PNG, WebP or GIF images are allowed.' }, { status: 400 });
+    type = real;
     if (buffer.length > MAX_BYTES) {
       return NextResponse.json({ error: 'File too large (max 5 MB).' }, { status: 400 });
     }
@@ -49,7 +58,10 @@ async function __POST(req: NextRequest) {
 
     // Readable file names help Google Images: products/led-flood-light-50w-k3j9x2.webp
     const hint = String((fd0?.get('name')) || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-    const id = `${hint ? hint + '-' : ''}${Math.random().toString(36).slice(2, 8)}`;
+    const owner = String(session.user.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+    // return photos live in their owner's own folder; /media only shows them to that customer and to admins
+    const dir = folder === 'returns' ? `returns/${owner}` : folder;
+    const id = `${hint ? hint + '-' : ''}${randomBytes(8).toString('hex')}`;   // unguessable: return photos are private to the customer and the shop
 
     if (type === 'image/gif' && buffer.length > GIF_MAX) return NextResponse.json({ error: 'GIF too large (max 1 MB). Use a JPG or PNG instead.' }, { status: 400 });
     if (r2Enabled()) {
@@ -60,18 +72,21 @@ async function __POST(req: NextRequest) {
         try {
           out = await sharp(buffer).rotate().resize({ width: maxW, withoutEnlargement: true }).webp({ quality: q, effort: 5 }).toBuffer();
           outType = 'image/webp'; ext = 'webp';
-        } catch { /* unreadable as an image: store the original */ }
+        } catch { return NextResponse.json({ error: 'This image could not be read.' }, { status: 400 }); }   // not a real image: refuse, never store it
       }
-      const fileName = `${folder}/${id}.${ext}`;
+      const fileName = `${dir}/${id}.${ext}`;
       const url = await uploadToR2(fileName, out, outType);
       return NextResponse.json({ success: true, url, fileName });
     }
 
-    // Fallback: Firebase Storage (used only while R2 is not configured)
-    const fileName = `${folder}/${id}.${TYPES[type]}`;
+    // Fallback: Firebase Storage (used only while R2 is not configured). Re-encoded too, which removes hidden data and location tags.
+    let out = buffer, outType = type;
+    if (type !== 'image/gif') { try { out = await sharp(buffer).rotate().resize({ width: (SIZES[folder] || [1200])[0], withoutEnlargement: true }).webp({ quality: (SIZES[folder] || [1200, 74])[1] }).toBuffer(); outType = 'image/webp'; } catch { return NextResponse.json({ error: 'This image could not be read.' }, { status: 400 }); } }
+    const fileName = `${dir}/${id}.${TYPES[outType]}`;
     const bucket = getAdminStorage().bucket();
-    await bucket.file(fileName).save(buffer, { metadata: { contentType: type }, public: true });
-    return NextResponse.json({ success: true, url: `https://storage.googleapis.com/${bucket.name}/${fileName}`, fileName });
+    const priv = folder === 'returns';   // private: only /media (after the owner / admin check) can read it
+    await bucket.file(fileName).save(out, { metadata: { contentType: outType }, ...(priv ? {} : { public: true }) });
+    return NextResponse.json({ success: true, url: priv ? `/media/${fileName}` : `https://storage.googleapis.com/${bucket.name}/${fileName}`, fileName });
   } catch (err) {
     console.error('Upload error:', err);
     return failJson(session, 500, 'Upload failed. Please try again.', err);

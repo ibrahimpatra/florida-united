@@ -9,7 +9,7 @@ export function HomeHead({ title, sub, href, icon, right }: { title: string; sub
   return (
     <div className="mb-2.5 flex items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
-        {icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent-400 to-accent-600 text-white shadow-sm">{icon}</span>}
+        {icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{icon}</span>}
         <div className="min-w-0"><h2 className="truncate text-base font-extrabold leading-tight text-brand-900 md:text-lg font-display">{title}</h2>{sub && <p className="hidden truncate text-xs text-gray-500 sm:block">{sub}</p>}</div>
       </div>
       <div className="flex shrink-0 items-center gap-2">

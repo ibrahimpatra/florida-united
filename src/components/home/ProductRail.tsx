@@ -37,7 +37,7 @@ export function ProductRail({ titleKey, subKey, href, query, limit = 12, layout 
   const shown = rows && layout === 'grid' ? (items || []).slice(0, rows * 6) : items;
   return (
     <section ref={box} className={`container-wide mt-4 md:mt-5`}>
-      <div className={`rounded-3xl border p-2.5 shadow-card md:p-3.5 ${tone === 'warm' ? 'border-accent-200/70 bg-gradient-to-br from-accent-50 via-white to-white' : 'border-gray-100 bg-white/90'}`}>
+      <div className={`rounded-xl border border-gray-200 bg-white p-3 md:p-4`}>
         <HomeHead title={title} sub={sub} href={href} icon={icon} right={arrows} />
         {layout === 'rail' ? (
           <div ref={scroller} className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 scrollbar-hide md:gap-2.5">

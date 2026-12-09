@@ -23,9 +23,9 @@ export function RecentlyViewed({ exclude, title }: { exclude?: string[]; title?:
   if (!items.length) return null;
   return (
     <section className="mt-4 md:mt-5">
-      <div className="rounded-3xl border border-gray-100 bg-white/90 p-2.5 shadow-card md:p-3.5">
+      <div className="rounded-xl border border-gray-200 bg-white p-3 md:p-4">
         <div className="mb-2.5 flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-accent-400 to-accent-600 text-white shadow-sm"><Clock className="h-4 w-4" /></span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-700"><Clock className="h-4 w-4" /></span>
           <h2 className="text-base font-extrabold text-brand-900 md:text-lg font-display">{title || t('c4_recent.title')}</h2>
         </div>
         <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 scrollbar-hide md:gap-2.5">

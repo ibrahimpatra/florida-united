@@ -39,14 +39,12 @@ export function HomeTop() {
 
         <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:grid-rows-2 lg:gap-3">
           <Link href="/deals" className="lg-brand group relative flex flex-col justify-between overflow-hidden rounded-3xl p-3.5 lg:p-4">
-            <span className="pointer-events-none absolute -end-6 -top-6 h-24 w-24 rounded-full bg-accent-400/50 blur-2xl" />
             <Truck className="h-6 w-6 text-accent-300 lg:h-7 lg:w-7" />
             <div className="mt-3"><p className="text-sm font-extrabold leading-tight lg:text-base">{t('c5_home.freeDel')}</p>
               <p className="mt-0.5 text-[11px] text-white/80 lg:text-xs">{freeShippingThreshold ? t('c5_home.freeDelOver', { amount: formatPrice(freeShippingThreshold) }) : t('c5_home.freeDelAll')}</p></div>
             <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-accent-300">{t('c1_home.shopDeals')}<ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5 rtl:rotate-180" /></span>
           </Link>
           <Link href="/contact" className="lg-dark group relative flex flex-col justify-between overflow-hidden rounded-3xl p-3.5 lg:p-4">
-            <span className="pointer-events-none absolute -start-6 -top-6 h-24 w-24 rounded-full bg-brand-400/50 blur-2xl" />
             <Headphones className="h-6 w-6 text-accent-300 lg:h-7 lg:w-7" />
             <div className="mt-3"><p className="text-sm font-extrabold leading-tight lg:text-base">{t('c5_home.helpTitle')}</p>
               <p className="mt-0.5 text-[11px] text-white/75 lg:text-xs">{t('c5_home.helpSub')}</p></div>

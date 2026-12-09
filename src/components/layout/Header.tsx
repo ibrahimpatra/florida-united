@@ -85,7 +85,7 @@ export function Header() {
         className={`sticky top-0 z-50 w-full transition-all duration-300 ${
           isScrolled
             ? 'lg !rounded-none !border-x-0 !border-t-0'
-            : 'bg-white/90 backdrop-blur-md'
+            : 'bg-white border-b border-gray-200'
         }`}
       >
         {/* Top Bar */}
@@ -145,7 +145,7 @@ export function Header() {
             <div className="flex-1 hidden md:block max-w-xl lg:max-w-2xl">
               <button
                 onClick={() => setSearchOpen(true)}
-                className="w-full flex items-center gap-3 px-5 py-3 bg-gray-100/80 border border-transparent rounded-full text-gray-400 hover:bg-gray-100 hover:border-gray-200 transition-all duration-200 text-sm"
+                className="w-full flex items-center gap-3 px-5 py-3 bg-gray-50 border border-gray-300 rounded-lg text-gray-400 hover:bg-gray-100 hover:border-gray-200 transition-all duration-200 text-sm"
                 aria-label={t('c1_nav.searchProducts')}
               >
                 <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
@@ -201,7 +201,7 @@ export function Header() {
                 ) : (
                   <Link
                     href="/auth/login"
-                    className="flex items-center gap-2 px-3 py-2 rounded-full hover:bg-gray-100 transition-colors"
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors"
                   >
                     <User className="w-5 h-5 text-gray-700" />
                     <span className="text-sm font-medium text-gray-700 hidden md:block">{t('nav.signIn')}</span>
@@ -250,7 +250,7 @@ export function Header() {
               {/* Cart */}
               <button
                 onClick={() => setMiniCartOpen(true)}
-                className="lg-brand relative flex items-center gap-2 px-3 md:px-4 h-10 rounded-full"
+                className="lg-brand relative flex items-center gap-2 px-3 md:px-4 h-10 rounded-lg"
                 aria-label={t('c1_nav.cartAria', { n: cartCount })}
               >
                 <ShoppingCart className="w-5 h-5" />
@@ -272,13 +272,13 @@ export function Header() {
               <li>
                 <Link
                   href="/"
-                  className={`flex items-center px-4 py-2 rounded-full text-sm font-semibold transition-colors ${navOn('/') ? 'lg-brand' : 'text-gray-700 hover:bg-gray-100'}`}
+                  className={`flex items-center px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${navOn('/') ? 'lg-brand' : 'text-gray-700 hover:bg-gray-100'}`}
                 >
                   {t('c1_nav.home')}
                 </Link>
               </li>
               <li>
-                <Link href="/shop" className={`flex items-center px-4 py-2 rounded-full text-sm font-medium transition-colors ${navOn('/shop') ? 'lg-brand' : 'text-gray-700 hover:bg-gray-100'}`}>
+                <Link href="/shop" className={`flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors ${navOn('/shop') ? 'lg-brand' : 'text-gray-700 hover:bg-gray-100'}`}>
                   {t('c1_nav.allProducts')}
                 </Link>
               </li>
@@ -291,7 +291,7 @@ export function Header() {
                       <Link key={cat.slug} href={`/shop/${cat.slug}`}
                         onMouseEnter={e => { clearTimeout(popTimer.current); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPop({ slug: cat.slug, left: r.left, top: r.bottom }); }}
                         onMouseLeave={() => { popTimer.current = setTimeout(() => setPop(null), 160); }}
-                        className="flex-none flex items-center gap-1 px-3.5 py-2 rounded-full text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
+                        className="flex-none flex items-center gap-1 px-3.5 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
                         {L(cat, 'name')}
                         {kids.length > 0 && <ChevronDown className="w-3.5 h-3.5 opacity-60" />}
                       </Link>
@@ -300,17 +300,17 @@ export function Header() {
                 </div>
               </li>
               <li>
-                <Link href="/bundles" className="flex items-center gap-1 px-4 py-2 rounded-full text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors">
+                <Link href="/bundles" className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors">
                   <Package2 className="w-4 h-4" /> {t('c1_nav.bundles')}
                 </Link>
               </li>
               <li>
-                <Link href="/deals" className="flex items-center gap-1 px-4 py-2 rounded-full text-sm font-semibold text-accent-700 bg-accent-50 hover:bg-accent-100 transition-colors">
+                <Link href="/deals" className="flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-semibold text-accent-700 bg-accent-50 hover:bg-accent-100 transition-colors">
                   {t('c1_nav.deals')}
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="flex items-center px-4 py-2 rounded-full text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
+                <Link href="/contact" className="flex items-center px-4 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors">
                   {t('c1_nav.contact')}
                 </Link>
               </li>
@@ -360,10 +360,10 @@ export function Header() {
                   </div>
                 ) : (
                   <div className="mt-3 flex gap-2">
-                    <Link href="/auth/login" className="flex-1 text-center py-2.5 bg-white text-brand-800 rounded-full text-sm font-semibold">
+                    <Link href="/auth/login" className="flex-1 text-center py-2.5 bg-white text-brand-800 rounded-lg text-sm font-semibold">
                       {t('nav.signIn')}
                     </Link>
-                    <Link href="/auth/register" className="flex-1 text-center py-2.5 bg-brand-600 text-white rounded-full text-sm font-semibold border border-white/30">
+                    <Link href="/auth/register" className="flex-1 text-center py-2.5 bg-brand-600 text-white rounded-lg text-sm font-semibold border border-white/30">
                       {t('c1_nav.register')}
                     </Link>
                   </div>

@@ -36,7 +36,7 @@ export default function LoyaltyPage() {
     const s = info.settings;
     const tierName = info.tier ? (isArabic && info.tier.nameAr ? info.tier.nameAr : info.tier.name) : '';
     if (!info.joined) return (
-      <div className="rounded-3xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white p-7 text-center shadow-lg">
+      <div className="rounded-xl bg-brand-800 text-white p-7 text-center">
         <Gift className="w-10 h-10 mx-auto mb-3 opacity-90" />
         <h2 className="text-2xl font-black mb-2">{x.title}</h2>
         <p className="text-white/90 text-sm max-w-sm mx-auto mb-4">{x.intro}</p>
@@ -47,7 +47,7 @@ export default function LoyaltyPage() {
     const pend = info.pending;
     return (
       <div className="space-y-5">
-        <div className="rounded-3xl bg-gradient-to-br from-gray-900 via-gray-800 to-brand-700 text-white p-6 shadow-lg relative overflow-hidden">
+        <div className="rounded-xl bg-gray-900 text-white p-6 relative overflow-hidden">
           <Sparkles className="absolute -top-3 -right-3 rtl:right-auto rtl:-left-3 w-24 h-24 text-white/5" />
           <div className="flex items-center justify-between"><span className="text-sm text-white/70">{x.title}</span>{tierName && <span className="text-xs bg-white/15 rounded-full px-3 py-1 font-semibold">{tierName}</span>}</div>
           <p className="text-5xl font-black mt-4 tracking-tight">{info.points || 0}<span className="text-base font-semibold text-white/70 ms-2">{x.pts}</span></p>

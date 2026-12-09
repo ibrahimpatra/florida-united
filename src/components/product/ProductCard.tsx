@@ -73,7 +73,7 @@ export function ProductCard({ product, showQuickView = true }: Props) {
           {/* Badges */}
           <div className="absolute top-2 start-2 flex flex-col gap-1">
             {discount > 0 && (
-              <span className="badge !px-2 !py-0.5 text-[11px] font-extrabold text-white bg-gradient-to-r from-red-600 to-rose-500 shadow-sm">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
+              <span className="badge !px-2 !py-0.5 text-[11px] font-extrabold text-white bg-red-600 !rounded">{isArabic ? `${discount}%-` : `-${discount}%`}</span>
             )}
             {product.isNewArrival && !discount && (
               <span className="badge bg-brand-500 text-white text-xs">{t('c1_card.new')}</span>
