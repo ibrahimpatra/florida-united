@@ -1,4 +1,5 @@
 import { siteBase } from './site-url';
+import { outboundTarget, appEnv } from './app-env';
 // ─────────────────────────────────────────────────────────────
 //  WhatsApp Business Cloud API (Meta)
 //  Docs: https://developers.facebook.com/docs/whatsapp/cloud-api
@@ -42,6 +43,10 @@ async function sendWhatsApp(to: string, message: string): Promise<boolean> {
     return false;
   }
 
+  // dev / staging never messages real customers: it goes to DEV_WHATSAPP_SINK, or is skipped
+  const out = outboundTarget('whatsapp', to);
+  if (!out.send) { console.log(`[WhatsApp] skipped on ${appEnv()} (no DEV_WHATSAPP_SINK set)`); return false; }
+  if (out.redirected) { message = `[${appEnv().toUpperCase()}, for ${to}]\n${message}`; to = out.to; }
   const normPhone = normalisePhone(to);
   if (!normPhone) {
     console.warn(`[WhatsApp] Invalid phone number: ${to}`);

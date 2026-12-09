@@ -11,6 +11,9 @@ export function siteBase(): string {
   if (typeof window !== 'undefined') { const o = window.location.origin; if (o && !isLocal(o)) return o; }
   const env = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
   if (env && !isLocal(env)) return env;
+  // dev / preview deployments: their own address, never the real shop's (production keeps the line above and the fallback below)
+  const v = (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') ? (process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL || '') : '';
+  if (v) return `https://${v}`;
   return FALLBACK_SITE_URL;
 }
 

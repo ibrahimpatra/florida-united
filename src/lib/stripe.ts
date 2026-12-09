@@ -1,15 +1,17 @@
 import Stripe from 'stripe';
 import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from './firebase-admin';
+import { liveKeyProblem } from './app-env';
 
 export const DEFAULT_USD_RATE = 3.25; // USD per 1 KWD, used only until the admin sets a rate
 
-export const cardEnabled = () => !!process.env.STRIPE_SECRET_KEY;
+export const cardEnabled = () => !!process.env.STRIPE_SECRET_KEY && !liveKeyProblem('STRIPE_SECRET_KEY', process.env.STRIPE_SECRET_KEY);
 
 let _stripe: Stripe | null = null;
 export function getStripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error('STRIPE_SECRET_KEY is not set');
+  const bad = liveKeyProblem('STRIPE_SECRET_KEY', key); if (bad) throw new Error(bad);
   return (_stripe ??= new Stripe(key));
 }
 

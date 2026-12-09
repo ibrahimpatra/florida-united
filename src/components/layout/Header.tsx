@@ -250,7 +250,7 @@ export function Header() {
               {/* Cart */}
               <button
                 onClick={() => setMiniCartOpen(true)}
-                className="relative flex items-center gap-2 px-3 md:px-4 h-10 bg-brand-800 text-white rounded-full hover:bg-brand-900 active:scale-95 transition-all duration-150 shadow-soft"
+                className="lg-brand relative flex items-center gap-2 px-3 md:px-4 h-10 rounded-full"
                 aria-label={t('c1_nav.cartAria', { n: cartCount })}
               >
                 <ShoppingCart className="w-5 h-5" />
@@ -272,13 +272,13 @@ export function Header() {
               <li>
                 <Link
                   href="/"
-                  className={`flex items-center px-4 py-2 rounded-full text-sm font-semibold transition-colors ${navOn('/') ? 'bg-brand-800 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
+                  className={`flex items-center px-4 py-2 rounded-full text-sm font-semibold transition-colors ${navOn('/') ? 'lg-brand' : 'text-gray-700 hover:bg-gray-100'}`}
                 >
                   {t('c1_nav.home')}
                 </Link>
               </li>
               <li>
-                <Link href="/shop" className={`flex items-center px-4 py-2 rounded-full text-sm font-medium transition-colors ${navOn('/shop') ? 'bg-brand-800 text-white' : 'text-gray-700 hover:bg-gray-100'}`}>
+                <Link href="/shop" className={`flex items-center px-4 py-2 rounded-full text-sm font-medium transition-colors ${navOn('/shop') ? 'lg-brand' : 'text-gray-700 hover:bg-gray-100'}`}>
                   {t('c1_nav.allProducts')}
                 </Link>
               </li>

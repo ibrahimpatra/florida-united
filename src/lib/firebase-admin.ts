@@ -4,6 +4,7 @@ import { getFirestore, Firestore } from 'firebase-admin/firestore';
 import { getAuth, Auth } from 'firebase-admin/auth';
 import { getStorage, Storage } from 'firebase-admin/storage';
 import { log } from './logger';
+import { projectMismatch, appEnv } from './app-env';
 import './read-meter';   // counts database reads per route (Admin > Read meter)
 
 let adminApp: App;
@@ -39,6 +40,8 @@ function getAdminApp(): App {
     process.env.FIREBASE_STORAGE_BUCKET ||
     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
 
+  const mismatch = projectId ? projectMismatch(projectId) : '';
+  if (mismatch) { log.error('firebase', mismatch); throw new Error(mismatch); }
   if (!projectId || !clientEmail || !privateKey) {
     log.error('firebase', 'Admin credentials missing - set them in .env.local (or Vercel > Settings > Environment Variables) and restart', {
       project_id_found: !!projectId, client_email_found: !!clientEmail, key_found: !!privateKey,
@@ -52,6 +55,7 @@ function getAdminApp(): App {
     );
   }
 
+  log.info('firebase', `connected to project ${projectId} (${appEnv()})`);
   adminApp = initializeApp({
     credential: cert({ projectId, clientEmail, privateKey }),
     storageBucket,

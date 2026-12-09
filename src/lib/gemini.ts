@@ -7,7 +7,26 @@ import { log } from './logger';
 
 // Names confirmed against the key's own model list. The *-latest names are last: Google keeps them pointing at a current model if a named one is retired.
 const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
-export const geminiModels = () => [...new Set([process.env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean) as string[])];
+let discovered: string[] = [];   // models the key itself reports (see discoverModels)
+export const geminiModels = () => [...new Set([process.env.GEMINI_MODEL, ...FALLBACK_MODELS, ...discovered].filter(Boolean) as string[])];
+let lastDiscover = 0;
+/** Asks Google which models this key can use right now and keeps the newest Flash ones, so a retired name in the list above can never take the AI down. Runs at most once every 6 hours, and only after every known name failed. */
+export async function discoverModels(force = false): Promise<string[]> {
+  if (!process.env.GEMINI_API_KEY || (!force && Date.now() - lastDiscover < 6 * 3600_000)) return discovered;
+  lastDiscover = Date.now();
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return discovered;
+    const list: any[] = (await r.json())?.models || [];
+    const ver = (n: string) => Number((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+    discovered = list.filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => String(m.name || '').replace(/^models\//, ''))
+      .filter(n => /^gemini-[\d.]+-flash(-lite)?$/.test(n))      // stable names only, no previews, image or tts variants
+      .sort((a, b) => ver(b) - ver(a)).slice(0, 6);
+    if (discovered.length) log.info('gemini', 'models available for this key', { discovered });
+  } catch { /* offline: keep what we have */ }
+  return discovered;
+}
 let workingModel: string | null = null;
 
 export class GeminiError extends Error {
@@ -85,7 +104,11 @@ export async function generate(body: any, opts: GenOpts = {}): Promise<any> {
         // network error (fetch failed, timeout): fall through to the next model
       }
     }
-    if (round === 0) await new Promise(r => setTimeout(r, 500));
+    if (round === 0) {
+      // every known name failed with "not found": ask Google what exists today and try those on the second round
+      if (last instanceof GeminiError && MODEL_GONE.has(last.status)) { const found = await discoverModels(); for (const m of found) { if (!all.includes(m)) all.push(m); cooling.delete(m); } }
+      await new Promise(r => setTimeout(r, 500));
+    }
   }
   throw last;
 }

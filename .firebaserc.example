@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "dev": "YOUR-DEV-FIREBASE-PROJECT-ID",
+    "prod": "YOUR-PROD-FIREBASE-PROJECT-ID"
+  }
+}
