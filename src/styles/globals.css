@@ -117,7 +117,7 @@
   }
   .lg-btn:focus-visible, .lg-brand:focus-visible, .lg-dark:focus-visible, .lg:focus-visible { outline: 2px solid rgb(var(--brand-600)); outline-offset: 2px; }
   /* mobile tab bar: a plain white bar fixed to the bottom, the active tab is coloured (no moving capsule) */
-  .lg-bar { background: #fff; border: 0; border-top: 1px solid rgb(229 231 235); }
+  .lg-bar { background: rgb(var(--brand-800)); border: 0; border-top: 1px solid rgb(var(--brand-900)); }
   .lens { display: none; }
   .tap { @apply transition-transform duration-150 active:scale-95; }
   @keyframes pop-in { 0% { transform: scale(.92); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }

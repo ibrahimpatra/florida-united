@@ -43,11 +43,11 @@ export function MobileNav() {
         {tabs.map(({ href, label, Icon, on, badge }) => (
           <li key={href}>
             <Link href={href} aria-current={on ? 'page' : undefined}
-              className={`relative flex h-14 flex-col items-center justify-center gap-0.5 transition-colors ${on ? 'text-brand-700' : 'text-gray-500'}`}>
-              <Icon className="h-5 w-5 shrink-0" strokeWidth={on ? 2.3 : 1.8} />
-              <span className="max-w-full truncate px-0.5 text-[10px] font-semibold leading-none">{label}</span>
+              className={`relative flex h-14 flex-col items-center justify-center gap-0.5 transition-colors ${on ? 'text-white' : 'text-white/75'}`}>
+              <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${on ? 'bg-accent-500 text-brand-950' : ''}`}><Icon className="h-[1.25rem] w-[1.25rem] shrink-0" strokeWidth={on ? 2.4 : 1.9} /></span>
+              <span className={`max-w-full truncate px-0.5 text-[10px] leading-none ${on ? 'font-extrabold' : 'font-semibold'}`}>{label}</span>
               {!!badge && badge > 0 && (
-                <span className="absolute end-[26%] top-1.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-bold text-white">{badge > 9 ? '9+' : badge}</span>
+                <span className="absolute end-[22%] top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-white px-1 text-[10px] font-extrabold text-brand-900 ring-2 ring-brand-800">{badge > 9 ? '9+' : badge}</span>
               )}
             </Link>
           </li>

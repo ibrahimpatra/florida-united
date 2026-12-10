@@ -80,7 +80,7 @@ export function Header() {
   }, []);
 
   return (
-    <div dir={dir}>
+    <div dir={dir} className="contents">   {/* contents: a plain wrapper would make the sticky header only as tall as itself, so it could never stick */}
       <header
         className={`sticky top-0 z-50 w-full transition-all duration-300 ${
           isScrolled
