@@ -50,6 +50,8 @@ export function CartSync() {
       try {
         const owner = ls.get(OWNER);
         if (owner && owner !== uid) { useCartStore.setState({ items: [], couponCode: null, discountAmount: 0 }); ls.del(DIRTY); ls.del(MERGED); }   // a different customer must not inherit the basket
+        // someone who already used this account in this browser before this version was merged long ago: no second merge, or old items could return once more
+        if (owner === uid && ls.get(MERGED) !== uid) ls.set(MERGED, uid);
         ls.set(OWNER, uid);
         const local = useCartStore.getState().items;
         if (ls.get(MERGED) !== uid) {
